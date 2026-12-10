@@ -6,7 +6,7 @@ import { ANALYTICS_POLL_INTERVAL_MS } from './utils';
 
 async function fetchQuizAnalytics(postId) {
 	const response = await apiFetch({
-		path: `/wp/v2/quiz/${postId}?_fields=_submissions`,
+		path: `/wp/v2/quiz/${postId}?context=edit&_fields=_submissions`,
 		method: 'GET',
 	});
 
@@ -18,7 +18,7 @@ async function fetchQuizAnalytics(postId) {
 
 async function fetchGroupAnalytics(postId) {
 	const response = await apiFetch({
-		path: `/wp/v2/quiz/${postId}?_fields=_group_analytics`,
+		path: `/wp/v2/quiz/${postId}?context=edit&_fields=_group_analytics`,
 		method: 'GET',
 	});
 

@@ -80,6 +80,8 @@ class Analytics {
 
 	/**
 	 * Register REST fields.
+	 *
+	 * Analytics are editorial data, so both fields exist only in context=edit.
 	 */
 	public function register_rest_fields() {
 		register_rest_field(
@@ -87,7 +89,12 @@ class Analytics {
 			'_submissions',
 			array(
 				'get_callback' => array( $this, 'restfully_get_submission_analytics' ),
-				'schema'       => null,
+				'schema'       => array(
+					'description' => 'Quiz completion counts by time period.',
+					'type'        => 'object',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
 			)
 		);
 
@@ -96,7 +103,12 @@ class Analytics {
 			'_group_analytics',
 			array(
 				'get_callback' => array( $this, 'restfully_get_group_analytics' ),
-				'schema'       => null,
+				'schema'       => array(
+					'description' => 'Aggregate community group analytics for this quiz.',
+					'type'        => array( 'object', 'array' ),
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
 			)
 		);
 	}
@@ -109,6 +121,9 @@ class Analytics {
 	 */
 	public function restfully_get_submission_analytics( $object ) {
 		$post_id = (int) $object['id'];
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return array();
+		}
 		return self::get_report_data( $post_id );
 	}
 
