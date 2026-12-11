@@ -1,14 +1,14 @@
 
 > @prc/quiz-builder@4.9.5 build
-> wp-scripts build --webpack-copy-php && wp-scripts build --experimental-modules --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --source-path=src/admin-dataview/ --output-path=build/admin-dataview/
+> wp-scripts build --webpack-copy-php && wp-scripts build --experimental-modules --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --source-path=src/admin-dataview/ --output-path=build/admin-dataview/ && wp-scripts build --config webpack.fields.config.js
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 assets by chunk 44.5 KiB (id hint: style) 22 assets
 assets by path [1m[32mbindings/[39m[22m 40.7 KiB 6 assets
-assets by chunk 835 KiB (name: controller/index) 4 assets
-assets by chunk 760 KiB (name: result-table/index) 4 assets
+assets by chunk 1.06 MiB (name: controller/index) 4 assets
+assets by chunk 1000 KiB (name: result-table/index) 4 assets
 assets by chunk 13 KiB (name: question/index) 4 assets
 assets by chunk 11.4 KiB (name: answer/index) 4 assets
 assets by chunk 9.89 KiB (name: result-histogram/index) 4 assets
@@ -20,9 +20,9 @@ assets by chunk 3.24 KiB (name: pages/index) 4 assets
 assets by chunk 2.6 KiB (name: group-results/index) 4 assets
 assets by path [1m[32mresults/*.php[39m[22m 14 KiB 2 assets
 + 22 assets
-orphan modules 6.92 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3624 modules
+orphan modules 8.13 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3900 modules
 runtime modules 31.9 KiB 43 modules
-built modules 24.5 KiB (css/mini-extract) 4.65 MiB (javascript) [1m[33m[built][39m[22m
+built modules 24.5 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
   cacheable modules 24.5 KiB (css/mini-extract) 16.9 KiB (javascript)
     modules by path [1m./src/[39m[22m 24.5 KiB 24 modules
     javascript modules 16.9 KiB
@@ -37,19 +37,19 @@ built modules 24.5 KiB (css/mini-extract) 4.65 MiB (javascript) [1m[33m[built]
 [1m[33mWARNING[39m[22m in [1masset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
 This can impact web performance.
 Assets: 
-  controller/index.js (834 KiB)
-  result-table/index.js (759 KiB)[39m[22m
+  controller/index.js (1.06 MiB)
+  result-table/index.js (1000 KiB)[39m[22m
 
 [1m[33mWARNING[39m[22m in [1mentrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
 Entrypoints:
-  controller/index (845 KiB)
+  controller/index (1.07 MiB)
       controller/style-index.css
       controller/style-index-rtl.css
       controller/index.css
       controller/index.js
       controller/index-rtl.css
       controller/index.asset.php
-  result-table/index (783 KiB)
+  result-table/index (1 MiB)
       controller/style-index.css
       controller/style-index-rtl.css
       result-table/style-index.css
@@ -64,14 +64,14 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 69124 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 71465 ms
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 assets by chunk 44.5 KiB (id hint: style) 22 assets
 assets by path [1m[32mbindings/[39m[22m 40.7 KiB 6 assets
-assets by chunk 835 KiB (name: controller/index) 4 assets
-assets by chunk 760 KiB (name: result-table/index) 4 assets
+assets by chunk 1.06 MiB (name: controller/index) 4 assets
+assets by chunk 1000 KiB (name: result-table/index) 4 assets
 assets by chunk 13 KiB (name: question/index) 4 assets
 assets by chunk 11.4 KiB (name: answer/index) 4 assets
 assets by chunk 9.89 KiB (name: result-histogram/index) 4 assets
@@ -83,9 +83,9 @@ assets by chunk 3.24 KiB (name: pages/index) 4 assets
 assets by chunk 2.6 KiB (name: group-results/index) 4 assets
 assets by path [1m[32mresults/*.php[39m[22m 14 KiB 2 assets
 + 22 assets
-orphan modules 6.92 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3624 modules
+orphan modules 8.13 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3900 modules
 runtime modules 31.9 KiB 43 modules
-built modules 24.5 KiB (css/mini-extract) 4.65 MiB (javascript) [1m[33m[built][39m[22m
+built modules 24.5 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
   cacheable modules 24.5 KiB (css/mini-extract) 16.9 KiB (javascript)
     modules by path [1m./src/[39m[22m 24.5 KiB 24 modules
     javascript modules 16.9 KiB
@@ -100,19 +100,19 @@ built modules 24.5 KiB (css/mini-extract) 4.65 MiB (javascript) [1m[33m[built]
 [1m[33mWARNING[39m[22m in [1masset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
 This can impact web performance.
 Assets: 
-  controller/index.js (834 KiB)
-  result-table/index.js (759 KiB)[39m[22m
+  controller/index.js (1.06 MiB)
+  result-table/index.js (1000 KiB)[39m[22m
 
 [1m[33mWARNING[39m[22m in [1mentrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
 Entrypoints:
-  controller/index (845 KiB)
+  controller/index (1.07 MiB)
       controller/style-index.css
       controller/style-index-rtl.css
       controller/index.css
       controller/index.js
       controller/index-rtl.css
       controller/index.asset.php
-  result-table/index (783 KiB)
+  result-table/index (1 MiB)
       controller/style-index.css
       controller/style-index-rtl.css
       result-table/style-index.css
@@ -127,7 +127,7 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 37715 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 24411 ms
 
 assets by path [1m[32mcontroller/[39m[22m 33.2 KiB 2 assets
 assets by path [1m[32manswer/[39m[22m 17.3 KiB 2 assets
@@ -155,22 +155,22 @@ built modules 302 KiB [1m[33m[built][39m[22m
     [1m../../node_modules/charenc/charenc.js[39m[22m 850 bytes [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
     [1m../../node_modules/is-buffer/index.js[39m[22m 698 bytes [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   [1mexternal "@wordpress/interactivity-router"[39m[22m 42 bytes [1m[33m[optional][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 7521 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 6191 ms
 Block metadata PHP file generated at: build/blocks-manifest.php
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-assets by chunk 6.9 KiB (name: index)
-  asset [1m[32mindex.js[39m[22m 6.7 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: index)
-  asset [1m[32mindex.asset.php[39m[22m 204 bytes [1m[32m[emitted][39m[22m (name: index)
+assets by chunk 3.94 KiB (name: index)
+  asset [1m[32mindex.js[39m[22m 3.76 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: index)
+  asset [1m[32mindex.asset.php[39m[22m 187 bytes [1m[32m[emitted][39m[22m (name: index)
 assets by path [1m[32m./*.css[39m[22m 2.49 KiB
   asset [1m[32m./style-index-rtl.css[39m[22m 1.24 KiB [1m[32m[emitted][39m[22m (name: ./style-index) (id hint: style)
   asset [1m[32m./style-index.css[39m[22m 1.24 KiB [1m[32m[emitted][39m[22m (name: ./style-index) (id hint: style)
-Entrypoint [1mindex[39m[22m 9.39 KiB = [1m[32m./style-index.css[39m[22m 1.24 KiB [1m[32m./style-index-rtl.css[39m[22m 1.24 KiB [1m[32mindex.js[39m[22m 6.7 KiB [1m[32mindex.asset.php[39m[22m 204 bytes
-orphan modules 242 KiB (javascript) 937 bytes (runtime) [1m[33m[orphan][39m[22m 341 modules
+Entrypoint [1mindex[39m[22m 6.43 KiB = [1m[32m./style-index.css[39m[22m 1.24 KiB [1m[32m./style-index-rtl.css[39m[22m 1.24 KiB [1m[32mindex.js[39m[22m 3.76 KiB [1m[32mindex.asset.php[39m[22m 187 bytes
+orphan modules 6.19 KiB (javascript) 937 bytes (runtime) [1m[33m[orphan][39m[22m 16 modules
 runtime modules 2.51 KiB 3 modules
-built modules 10.2 KiB (javascript) 1.24 KiB (css/mini-extract) [1m[33m[built][39m[22m
-  [1m./src/admin-dataview/index.jsx + 11 modules[39m[22m 10.2 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
+built modules 5.3 KiB (javascript) 1.24 KiB (css/mini-extract) [1m[33m[built][39m[22m
+  [1m./src/admin-dataview/index.jsx + 8 modules[39m[22m 5.3 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   css ../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/admin-dataview/style.scss[39m[22m 1.24 KiB [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
 
 [1m[33mWARNING[39m[22m in [1m./src/admin-dataview/style.scss[39m[22m (./src/admin-dataview/style.scss.webpack[javascript/auto]!=!../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]!./src/admin-dataview/style.scss)
@@ -186,7 +186,7 @@ More info and automated migrator: https://sass-lang.com/d/import
 src/admin-dataview/style.scss 1:9  root stylesheet
 [39m[22m
  @ ./src/admin-dataview/style.scss
- @ ./src/admin-dataview/index.jsx 15:0-22
+ @ ./src/admin-dataview/index.jsx 14:0-22
 
 [1m[33mWARNING[39m[22m in [1m./src/admin-dataview/style.scss[39m[22m (./src/admin-dataview/style.scss.webpack[javascript/auto]!=!../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]!./src/admin-dataview/style.scss)
 [1mModule Warning (from ../../node_modules/sass-loader/dist/cjs.js):
@@ -201,6 +201,14 @@ More info and automated migrator: https://sass-lang.com/d/import
 src/admin-dataview/style.scss 2:9  root stylesheet
 [39m[22m
  @ ./src/admin-dataview/style.scss
- @ ./src/admin-dataview/index.jsx 15:0-22
+ @ ./src/admin-dataview/index.jsx 14:0-22
 
-webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 1423 ms
+webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 626 ms
+Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+asset [1m[32mindex.js[39m[22m 1.24 KiB [1m[32m[emitted][39m[22m [javascript module] [1m[32m[minimized][39m[22m (name: index)
+orphan modules 232 KiB [1m[33m[orphan][39m[22m 328 modules
+runtime modules 396 bytes 2 modules
+[1m./src/admin-dataview/fields.jsx + 5 modules[39m[22m 2.42 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 455 ms

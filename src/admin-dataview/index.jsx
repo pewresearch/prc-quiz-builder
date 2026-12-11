@@ -10,7 +10,6 @@ import { __ } from '@wordpress/i18n';
  * Internal Dependencies
  */
 import getQuizActions from './actions';
-import getQuizFields, { getDefaultVisibleFields } from './fields';
 import QuizStatsModal from './quiz-stats-modal';
 import './style.scss';
 
@@ -26,13 +25,14 @@ function isQuizList() {
 	return 'quiz' === window?.prcWpAdminDataview?.postType;
 }
 
-function emitPageExtra(type, payload) {
-	window.dispatchEvent(
-		new CustomEvent(PAGE_EXTRA_EVENT, {
-			detail: { type, payload },
-		})
-	);
-}
+const DEFAULT_VISIBLE_FIELDS = [
+	'quizType',
+	'submissions',
+	'stats',
+	'researchTeams',
+	'status',
+	'date',
+];
 
 function QuizPageExtras() {
 	const [quiz, setQuiz] = useState(null);
@@ -60,7 +60,11 @@ function QuizFills() {
 		<>
 			<span>{__('Browse and manage quizzes.', 'prc-quiz-builder')}</span>
 			<HeaderActionsFill>
-				<Button variant="primary" href={newQuizUrl}>
+				<Button
+					__next40pxDefaultSize
+					variant="primary"
+					href={newQuizUrl}
+				>
 					{__('Add New Quiz', 'prc-quiz-builder')}
 				</Button>
 			</HeaderActionsFill>
@@ -71,18 +75,6 @@ function QuizFills() {
 	);
 }
 
-addFilter('prcWpAdminDataview.fields', 'prc-quiz-builder/fields', (fields) => {
-	if (!isQuizList()) {
-		return fields;
-	}
-	return [
-		...fields,
-		...getQuizFields({
-			onOpenStats: (item) => emitPageExtra('quiz-stats', item),
-		}),
-	];
-});
-
 addFilter(
 	'prcWpAdminDataview.actions',
 	'prc-quiz-builder/actions',
@@ -92,7 +84,7 @@ addFilter(
 addFilter(
 	'prcWpAdminDataview.defaultVisibleFields',
 	'prc-quiz-builder/default-fields',
-	(fields) => (isQuizList() ? getDefaultVisibleFields() : fields)
+	(fields) => (isQuizList() ? DEFAULT_VISIBLE_FIELDS : fields)
 );
 
 addFilter(

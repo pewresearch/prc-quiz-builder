@@ -4,7 +4,7 @@
 	"description": "",
 	"main": "index.js",
 	"scripts": {
-		"build": "wp-scripts build --webpack-copy-php && wp-scripts build --experimental-modules --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --source-path=src/admin-dataview/ --output-path=build/admin-dataview/",
+		"build": "wp-scripts build --webpack-copy-php && wp-scripts build --experimental-modules --webpack-copy-php && wp-scripts build-blocks-manifest && wp-scripts build --source-path=src/admin-dataview/ --output-path=build/admin-dataview/ && wp-scripts build --config webpack.fields.config.js",
 		"build:admin": "wp-scripts build --source-path=src/admin-dataview/ --output-path=build/admin-dataview/",
 		"build:block": "node bin/build-block.js",
 		"build:manifest": "wp-scripts build-blocks-manifest",
@@ -21,7 +21,7 @@
 		"@prc/functions": "*",
 		"@prc/hooks": "*",
 		"@prc/icons": "*",
-		"@wordpress/dataviews": "18.1.0",
+		"@wordpress/dataviews": "22.1.0",
 		"@wordpress/icons": "^11.3.0",
 		"md5": "^2.3.0"
 	}

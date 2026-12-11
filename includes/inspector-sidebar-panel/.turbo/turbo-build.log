@@ -5,17 +5,17 @@
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-assets by path [1m[32m*.css[39m[22m 180 KiB
-  asset [1m[32mindex-rtl.css[39m[22m 90.2 KiB [1m[32m[emitted][39m[22m (name: index)
-  asset [1m[32mindex.css[39m[22m 90.2 KiB [1m[32m[emitted][39m[22m (name: index)
+assets by path [1m[32m*.css[39m[22m 168 KiB
+  asset [1m[32mindex-rtl.css[39m[22m 83.9 KiB [1m[32m[emitted][39m[22m (name: index)
+  asset [1m[32mindex.css[39m[22m 83.9 KiB [1m[32m[emitted][39m[22m (name: index)
 asset [1m[32mindex.js[39m[22m 5.09 KiB [1m[32m[emitted][39m[22m [1m[32m[minimized][39m[22m (name: index)
 asset [1m[32mindex.asset.php[39m[22m 304 bytes [1m[32m[emitted][39m[22m (name: index)
-Entrypoint [1mindex[39m[22m 186 KiB = [1m[32mindex.css[39m[22m 90.2 KiB [1m[32mindex.js[39m[22m 5.09 KiB [1m[32mindex-rtl.css[39m[22m 90.2 KiB [1m[32mindex.asset.php[39m[22m 304 bytes
-orphan modules 333 KiB (javascript) 937 bytes (runtime) [1m[33m[orphan][39m[22m 347 modules
+Entrypoint [1mindex[39m[22m 173 KiB = [1m[32mindex.css[39m[22m 83.9 KiB [1m[32mindex.js[39m[22m 5.09 KiB [1m[32mindex-rtl.css[39m[22m 83.9 KiB [1m[32mindex.asset.php[39m[22m 304 bytes
+orphan modules 326 KiB (javascript) 937 bytes (runtime) [1m[33m[orphan][39m[22m 347 modules
 runtime modules 663 bytes 3 modules
-built modules 10.8 KiB (javascript) 90.2 KiB (css/mini-extract) [1m[33m[built][39m[22m
+built modules 10.8 KiB (javascript) 83.8 KiB (css/mini-extract) [1m[33m[built][39m[22m
   [1m./src/index.js + 18 modules[39m[22m 10.8 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-  css ../../../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/analytics-panel.scss[39m[22m 90.2 KiB [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
+  css ../../../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]![1m./src/analytics-panel.scss[39m[22m 83.8 KiB [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
 
 [1m[33mWARNING[39m[22m in [1m./src/analytics-panel.scss[39m[22m (./src/analytics-panel.scss.webpack[javascript/auto]!=!../../../../node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[3].use[1]!../../../../node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[3].use[2]!../../../../node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[3].use[3]!./src/analytics-panel.scss)
 [1mModule Warning (from ../../../../node_modules/sass-loader/dist/cjs.js):
@@ -49,4 +49,4 @@ src/analytics-panel.scss 3:9  root stylesheet
  @ ./src/analytics-panel.js 6:0-32
  @ ./src/index.js 20:0-47 68:34-48
 
-webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 6004 ms
+webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 8359 ms

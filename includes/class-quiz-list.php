@@ -33,6 +33,13 @@ class Quiz_List {
 	public const SCRIPT_HANDLE = 'prc-quiz-builder-admin-dataview';
 
 	/**
+	 * Script module with the JS parts of the list fields.
+	 */
+	public const FIELD_MODULE = '@prc/quiz-builder/admin-dataview-fields';
+
+	private const FIELD_MODULE_PATH = '/build/admin-dataview-fields/index.js';
+
+	/**
 	 * Quiz type (`quiz`, `typology`, or `freeform`).
 	 */
 	public const META_TYPE = '_prc_quiz_type';
@@ -74,6 +81,8 @@ class Quiz_List {
 	 */
 	public function __construct( $loader ) {
 		$loader->add_action( 'prc_wp_admin_dataview_register_lists', $this, 'register_list' );
+		$loader->add_action( 'prc_wp_admin_dataview_register_fields', $this, 'register_fields' );
+		$loader->add_action( 'init', $this, 'register_field_module' );
 		$loader->add_action( 'admin_enqueue_scripts', $this, 'enqueue_provider_assets', 20 );
 		$loader->add_filter( 'prc_wp_admin_dataview_localize', $this, 'localize_provider', 10, 2 );
 		$loader->add_action( 'save_post_' . Plugin::$post_type, $this, 'sync_list_meta', 10, 2 );
@@ -114,6 +123,111 @@ class Quiz_List {
 	}
 
 	/**
+	 * Declare the Quizzes list fields. Their JS parts live in the field module.
+	 *
+	 * @hook prc_wp_admin_dataview_register_fields
+	 *
+	 * @param object $fields Entity Fields bridge.
+	 */
+	public function register_fields( $fields ): void {
+		$fields->register(
+			'prc-quiz-builder',
+			Plugin::$post_type,
+			array(
+				array(
+					'id'            => 'quizType',
+					'label'         => __( 'Quiz Type', 'prc-quiz' ),
+					'elements'      => self::get_quiz_type_options(),
+					'filterBy'      => array(
+						'operators' => array( 'isAny' ),
+						'isPrimary' => true,
+					),
+					'enableSorting' => false,
+				),
+				array(
+					'id'            => 'submissions',
+					'label'         => __( 'Submissions', 'prc-quiz' ),
+					'enableSorting' => true,
+				),
+				array(
+					'id'            => 'stats',
+					'label'         => __( 'Stats', 'prc-quiz' ),
+					'enableSorting' => false,
+					'enableHiding'  => true,
+				),
+				array(
+					'id'            => 'groupsEnabled',
+					'label'         => __( 'Groups', 'prc-quiz' ),
+					'elements'      => array(
+						array(
+							'value' => '1',
+							'label' => __( 'Enabled', 'prc-quiz' ),
+						),
+						array(
+							'value' => '0',
+							'label' => __( 'Disabled', 'prc-quiz' ),
+						),
+					),
+					'filterBy'      => array(
+						'operators' => array( 'is' ),
+					),
+					'enableSorting' => false,
+				),
+				array(
+					'id'            => 'displayType',
+					'label'         => __( 'Display Type', 'prc-quiz' ),
+					'elements'      => self::get_display_type_options(),
+					'filterBy'      => array(
+						'operators' => array( 'isAny' ),
+					),
+					'enableSorting' => false,
+				),
+				array(
+					'id'            => 'questionCount',
+					'label'         => __( 'Questions', 'prc-quiz' ),
+					'enableSorting' => true,
+				),
+				array(
+					'id'            => 'first24Hours',
+					'label'         => __( 'First 24 Hours', 'prc-quiz' ),
+					'enableSorting' => false,
+				),
+				array(
+					'id'            => 'firstWeek',
+					'label'         => __( 'First Week', 'prc-quiz' ),
+					'enableSorting' => false,
+				),
+				array(
+					'id'            => 'modified',
+					'type'          => 'datetime',
+					'label'         => __( 'Last Modified', 'prc-quiz' ),
+					'enableSorting' => true,
+				),
+			),
+			self::FIELD_MODULE
+		);
+	}
+
+	/**
+	 * Register the script module with the JS parts of the list fields.
+	 *
+	 * @hook init
+	 */
+	public function register_field_module(): void {
+		$path = PRC_QUIZ_DIR . self::FIELD_MODULE_PATH;
+		if ( ! file_exists( $path ) ) {
+			return;
+		}
+
+		wp_register_script_module(
+			self::FIELD_MODULE,
+			plugins_url( self::FIELD_MODULE_PATH, PRC_QUIZ_FILE ),
+			array(),
+			(string) filemtime( $path )
+		);
+	}
+
+	/**
 	 * The capability that guards the list.
 	 *
 	 * The quiz post type uses `capability_type => 'page'`, so its edit capability
@@ -131,7 +245,7 @@ class Quiz_List {
 	}
 
 	/**
-	 * Add quiz filter options to the shell boot data.
+	 * Add quiz statuses and the new-quiz URL to the shell boot data.
 	 *
 	 * @param array  $localize Localized shell data.
 	 * @param string $post_type Current post type.
@@ -144,9 +258,7 @@ class Quiz_List {
 
 		$localize['statuses'] = self::get_status_options();
 		$localize['quiz']     = array(
-			'newQuizUrl'   => esc_url_raw( admin_url( 'post-new.php?post_type=' . Plugin::$post_type ) ),
-			'quizTypes'    => self::get_quiz_type_options(),
-			'displayTypes' => self::get_display_type_options(),
+			'newQuizUrl' => esc_url_raw( admin_url( 'post-new.php?post_type=' . Plugin::$post_type ) ),
 		);
 
 		return $localize;
