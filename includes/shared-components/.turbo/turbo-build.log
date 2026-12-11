@@ -1,5 +1,5 @@
 
-> @prc-quiz/shared-components@0.1.3 build
+> @prc-quiz/shared-components@0.1.4 build
 > wp-scripts build src/index.js --output-path=build
 
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
@@ -40,4 +40,4 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 53013 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 50292 ms
