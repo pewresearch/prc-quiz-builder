@@ -113,6 +113,8 @@ class Plugin {
 	private function load_dependencies() {
 		// Load plugin loading class.
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-loader.php';
+		// Firebase database targets for quiz data and group owner membership.
+		require_once plugin_dir_path( __DIR__ ) . '/includes/class-quiz-database.php';
 		// Shared object-cache group/TTL constants (used by archetypes, groups, REST, analytics).
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-object-cache.php';
 		// Community-group capability (typology or non-empty score buckets).
@@ -121,6 +123,8 @@ class Plugin {
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-archetypes.php';
 		// 2. Initialize Groups system.
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-groups.php';
+		require_once plugin_dir_path( __DIR__ ) . '/includes/class-group-account-lookups.php';
+		require_once plugin_dir_path( __DIR__ ) . '/includes/class-group-owner-deletion.php';
 		// 3. Initialize the Rest API class.
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-rest-api.php';
 		// 4. Submission counts (Firebase) and analytics class.
@@ -195,9 +199,11 @@ class Plugin {
 		new Ability_Categories( $this->get_loader() );
 		new Ability( $this->get_loader() );
 		new Rest_API( $this->get_loader() );
+		new Group_Owner_Deletion( $this->get_loader() );
 		new Inspector_Sidebar_Panel( $this->get_loader() );
 		new Block_Supports( $this->get_loader() );
 		new Quiz_List( $this->get_loader() );
+		new Group_Account_Lookups( $this->get_loader() );
 
 		add_action(
 			'prc_email_builder_register_audience_builders',

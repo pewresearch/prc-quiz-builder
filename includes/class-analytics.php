@@ -154,7 +154,7 @@ class Analytics {
 	 * @return array|WP_Error
 	 */
 	public static function get_group_analytics( int $quiz_id ) {
-		$cache_key = 'quiz_' . $quiz_id;
+		$cache_key = Quiz_Database::cache_scope() . ':quiz_' . $quiz_id;
 		$cached    = wp_cache_get( $cache_key, Object_Cache::GROUP_ANALYTICS_GROUP );
 
 		if ( false !== $cached && is_array( $cached ) ) {
@@ -207,6 +207,9 @@ class Analytics {
 	 * Sum archetype hit counts from Firebase for a quiz: the legacy `hits` counter plus
 	 * the entries of each archetype's `hit_ids` ledger.
 	 *
+	 * Downloads every archetype for the quiz in one WP-CLI read, so the read
+	 * has no total timeout.
+	 *
 	 * @param int $quiz_id Quiz post ID.
 	 * @return int|WP_Error
 	 */
@@ -219,9 +222,9 @@ class Analytics {
 			);
 		}
 
-		$firebase = new \PRC\Platform\Firebase();
+		$target = Quiz_Database::quiz_builder( array( 'timeout' => 0 ) );
 
-		if ( null === $firebase->db ) {
+		if ( null === $target ) {
 			return new WP_Error(
 				'firebase_not_configured',
 				'Firebase database is not configured.',
@@ -230,8 +233,8 @@ class Analytics {
 		}
 
 		try {
-			$archetypes = $firebase->db
-				->getReference( 'quiz/' . $quiz_id . '/archetypes' )
+			$archetypes = $target->db
+				->getReference( $target->path( 'quiz/' . $quiz_id . '/archetypes' ) )
 				->getValue();
 
 			if ( empty( $archetypes ) || ! is_array( $archetypes ) ) {

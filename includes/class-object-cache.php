@@ -145,12 +145,13 @@ class Object_Cache {
 	 * are cached as a typed sentinel for GROUP_DATA_MISSING_TTL and returned as
 	 * false to callers. WP_Error and other non-array results are never cached.
 	 *
-	 * @param string   $group_id Group id (cache key).
+	 * @param string   $group_id Group id.
 	 * @param callable $fetcher  Zero-arg callable that returns array|false|\WP_Error.
 	 * @return array|false|\WP_Error
 	 */
 	public static function get_group_data( string $group_id, callable $fetcher ) {
-		$cached = wp_cache_get( $group_id, self::GROUP_DATA_GROUP );
+		$key    = self::group_data_key( $group_id );
+		$cached = wp_cache_get( $key, self::GROUP_DATA_GROUP );
 		if ( self::is_missing_sentinel( $cached ) ) {
 			return false;
 		}
@@ -160,13 +161,13 @@ class Object_Cache {
 
 		$group = $fetcher();
 		if ( is_array( $group ) ) {
-			wp_cache_set( $group_id, $group, self::GROUP_DATA_GROUP, self::GROUP_DATA_TTL );
+			wp_cache_set( $key, $group, self::GROUP_DATA_GROUP, self::GROUP_DATA_TTL );
 			return $group;
 		}
 
 		if ( false === $group ) {
 			wp_cache_set(
-				$group_id,
+				$key,
 				self::missing_sentinel(),
 				self::GROUP_DATA_GROUP,
 				self::GROUP_DATA_MISSING_TTL
@@ -183,6 +184,16 @@ class Object_Cache {
 	 * @param string $group_id Group id.
 	 */
 	public static function invalidate_group_data( string $group_id ): void {
-		wp_cache_delete( $group_id, self::GROUP_DATA_GROUP );
+		wp_cache_delete( self::group_data_key( $group_id ), self::GROUP_DATA_GROUP );
+	}
+
+	/**
+	 * Group data cache key, scoped to the database the group is read from.
+	 *
+	 * @param string $group_id Group id.
+	 * @return string
+	 */
+	private static function group_data_key( string $group_id ): string {
+		return Quiz_Database::cache_scope() . ':' . $group_id;
 	}
 }

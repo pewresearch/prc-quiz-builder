@@ -129,12 +129,15 @@ class Group_Results {
 	 * Bindings and group-results rendering share this path so a group-results
 	 * page performs at most one Firebase group read per cold cache.
 	 *
+	 * The owner uid is removed from cached entries too: an entry written before
+	 * `Groups::get_group()` dropped it can live for `Object_Cache::GROUP_DATA_TTL`.
+	 *
 	 * @param string $group_id The group ID.
 	 * @param int    $quiz_id  The quiz ID.
 	 * @return array|false|\WP_Error
 	 */
 	public static function get_cached_group_data( $group_id, $quiz_id ) {
-		return Object_Cache::get_group_data(
+		$group = Object_Cache::get_group_data(
 			(string) $group_id,
 			static function () use ( $group_id, $quiz_id ) {
 				$groups = new Groups(
@@ -146,6 +149,7 @@ class Group_Results {
 				return $groups->get_group( true );
 			}
 		);
+		return is_array( $group ) ? Groups::without_owner( $group ) : $group;
 	}
 
 	/**

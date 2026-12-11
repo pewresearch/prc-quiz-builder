@@ -1144,7 +1144,6 @@ class Rest_API {
 			'name'            => $group->name ?? '',
 			'quiz_id'         => $resolved_quiz_id,
 			'created'         => $group->created ?? '',
-			'owner'           => $group->owner ?? null,
 			'typology_groups' => $typology_groups,
 			'answers'         => $answers,
 			'total'           => isset( $group->total ) ? (int) $group->total : 0,

@@ -7,10 +7,15 @@
 
 namespace PRC\Platform\Quiz;
 
+use PRC\Platform\Firebase\Database_Target;
 use WP_Error;
 
 /**
  * Groups class.
+ *
+ * Group tallies live at `quiz/{quiz_id}/groups/{group_id}` on the quiz-builder
+ * target. The owner's membership record lives at `users/{owner_id}/groups/{group_id}`
+ * at the root of the user-accounts database.
  */
 class Groups {
 	/**
@@ -49,11 +54,11 @@ class Groups {
 	public $group_id;
 
 	/**
-	 * The database.
+	 * Quiz-builder database target, or null when Firebase is unavailable.
 	 *
-	 * @var \Firebase\Firebase\Database
+	 * @var Database_Target|null
 	 */
-	public $db;
+	public $target;
 
 	/**
 	 * Child of a group that holds one node per submission:
@@ -62,6 +67,16 @@ class Groups {
 	 * @var string
 	 */
 	public const SUBMISSIONS_KEY = 'submissions';
+
+	/**
+	 * Group node field that holds the creator's Firebase uid.
+	 *
+	 * Anyone with a group link can read the group, so this field never leaves
+	 * the server. See `without_owner()`.
+	 *
+	 * @var string
+	 */
+	public const OWNER_KEY = 'owner';
 
 	/**
 	 * Separates the cluster from the answer codes in a submission node.
@@ -78,6 +93,28 @@ class Groups {
 	 * @var int
 	 */
 	public const ANSWER_CODE_LENGTH = 8;
+
+	/**
+	 * Filter that User Accounts answers to record the owner in Firestore.
+	 *
+	 * See `record_owner()`. This plugin does not depend on User Accounts, so the
+	 * filter starts at `null` and a `null` result means "not recorded".
+	 *
+	 * @var string
+	 */
+	public const RECORD_OWNER_FILTER = 'prc_platform_record_quiz_group';
+
+	/**
+	 * The `owner` and `name` of a group whose owner deleted their account.
+	 *
+	 * A PRC uid has 28 characters (Firebase Auth) or starts with `c_` (a thin
+	 * user), so this value is never a uid. It must stay a valid RTDB key: the
+	 * group owners email audience reads `users/{owner}`, finds nothing, and
+	 * skips the group.
+	 *
+	 * @var string
+	 */
+	public const DELETED_OWNER = 'deleted';
 
 	/**
 	 * The groups version.
@@ -102,15 +139,12 @@ class Groups {
 			)
 		);
 
-		$firebase      = new \PRC\Platform\Firebase();
-		$db            = $firebase->get_database(
-			null,
+		$this->target  = Quiz_Database::quiz_builder(
 			array(
 				'timeout'         => Archetypes::HTTP_TIMEOUT,
 				'connect_timeout' => Archetypes::HTTP_CONNECT_TIMEOUT,
 			)
 		);
-		$this->db      = is_wp_error( $db ) ? null : $db;
 		$this->quiz_id = $args['quiz_id'];
 		if ( $args['quiz_id'] ) {
 			$this->quiz_slug = get_post_field( 'post_name', $args['quiz_id'] );
@@ -150,8 +184,18 @@ class Groups {
 	 * @return string
 	 */
 	public function generate_results_url() {
-		$permalink = get_permalink( $this->quiz_id );
-		return wp_sprintf( '%sgroup/%s/results/', $permalink, $this->group_id );
+		return self::results_url_for( (int) $this->quiz_id, (string) $this->group_id );
+	}
+
+	/**
+	 * The results page of a group, on the current blog.
+	 *
+	 * @param int    $quiz_id  Quiz post ID.
+	 * @param string $group_id Group ID.
+	 * @return string
+	 */
+	public static function results_url_for( int $quiz_id, string $group_id ): string {
+		return wp_sprintf( '%sgroup/%s/results/', get_permalink( $quiz_id ), $group_id );
 	}
 
 	/**
@@ -170,7 +214,25 @@ class Groups {
 	 * @return bool
 	 */
 	public function is_available() {
-		return null !== $this->db;
+		return null !== $this->target;
+	}
+
+	/**
+	 * This group's path on the quiz-builder target.
+	 *
+	 * @return string
+	 */
+	private function group_path() {
+		return $this->target->path( 'quiz/' . $this->quiz_id . '/groups/' . $this->group_id );
+	}
+
+	/**
+	 * The owner's membership path on the user-accounts database.
+	 *
+	 * @return string
+	 */
+	private function membership_path() {
+		return 'users/' . $this->owner_id . '/groups/' . $this->group_id;
 	}
 
 	/**
@@ -192,8 +254,8 @@ class Groups {
 	 *
 	 * One read returns the group. The stored counters are the base. Each submission
 	 * node under the group adds one to `total`, to its cluster, and to each of its
-	 * answers (see `answer_code()` for how a node names an answer). The nodes are
-	 * not part of the returned group. Pass
+	 * answers (see `answer_code()` for how a node names an answer). The nodes and
+	 * the owner uid are not part of the returned group. Pass
 	 * `$include_tally = false` to return the stored counters as they are.
 	 *
 	 * @param bool $return_as_array Whether to return the group as an array or an object.
@@ -211,7 +273,7 @@ class Groups {
 		}
 
 		try {
-			$existing_group = $this->db->getReference( 'quiz/' . $this->quiz_id . '/groups/' . $this->group_id )->getValue();
+			$existing_group = $this->target->db->getReference( $this->group_path() )->getValue();
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return new WP_Error(
 				'firebase_error',
@@ -235,6 +297,7 @@ class Groups {
 		}
 		$nodes = $existing_group[ self::SUBMISSIONS_KEY ] ?? array();
 		unset( $existing_group[ self::SUBMISSIONS_KEY ] );
+		$existing_group = self::without_owner( $existing_group );
 		if ( $include_tally ) {
 			$existing_group = self::add_submission_tally( $existing_group, is_array( $nodes ) ? $nodes : array() );
 		}
@@ -250,7 +313,28 @@ class Groups {
 	}
 
 	/**
+	 * Remove the owner uid from group data before it goes to a response or a page.
+	 *
+	 * @param array $group Group data.
+	 * @return array
+	 */
+	public static function without_owner( array $group ): array {
+		unset( $group[ self::OWNER_KEY ] );
+		return $group;
+	}
+
+	/**
 	 * Create a group.
+	 *
+	 * Writes the group to the quiz-builder target, then the owner's membership
+	 * to the user-accounts database. The two databases cannot share one
+	 * atomic write, so a failed membership write removes the group again.
+	 *
+	 * While User Accounts records owners (`record_owner()` returns non-null),
+	 * the ownership row in Firestore goes between the two. The order is the
+	 * group node, the row, then the membership. A failed record removes the
+	 * group and fails the request. Once the row exists, it is the owner record,
+	 * so a failed membership write is logged and the group stays.
 	 *
 	 * @param array $clusters The clusters data.
 	 * @param array $answers All answer uuids for the quiz.
@@ -261,6 +345,15 @@ class Groups {
 		$answers = array(),
 	) {
 		if ( ! $this->is_available() ) {
+			return $this->firebase_unavailable_error();
+		}
+		$accounts = Quiz_Database::user_accounts(
+			array(
+				'timeout'         => Archetypes::HTTP_TIMEOUT,
+				'connect_timeout' => Archetypes::HTTP_CONNECT_TIMEOUT,
+			)
+		);
+		if ( null === $accounts ) {
 			return $this->firebase_unavailable_error();
 		}
 		if ( empty( $clusters ) ) {
@@ -288,23 +381,31 @@ class Groups {
 		$group_name = $duplicate_name_exists ? $this->group_name . ' (' . $created_pretty . ')' : $this->group_name;
 
 		try {
-			// Create the group in the quiz groups database.
-			$this->db->getReference( 'quiz/' . $this->quiz_id . '/groups/' . $this->group_id )->set(
+			$this->target->db->getReference( $this->group_path() )->set(
 				array(
 					'name'            => $group_name,
 					'quiz_id'         => (int) $this->quiz_id,
 					'created'         => $created_timestamp,
 					'last_updated'    => $created_timestamp,
-					'owner'           => $this->owner_id,
+					self::OWNER_KEY   => $this->owner_id,
 					'clusters'        => $clusters, // This is an array of all the clusters with values set to 0 initially. We will increment these values as the group is updated.
 					'typology_groups' => $clusters, // This is the legacy field for the typology groups or "clusters" for the quiz.
 					'answers'         => $answers, // This is an array of all the answer uuid's given with values set to 0 initially. We will increment these values as the group is updated.
 					'total'           => 0, // This is the total number of responses posted to the group.
 				)
 			);
+		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
+			return $this->group_creation_failed_error();
+		}
 
-			// Store record of group on the users database.
-			$this->db->getReference( 'users/' . $this->owner_id . '/groups/' . $this->group_id )->set(
+		$recorded = $this->record_owner( $group_name );
+		if ( is_wp_error( $recorded ) ) {
+			$this->remove_partial_group( $accounts );
+			return $this->group_creation_failed_error();
+		}
+
+		try {
+			$accounts->db->getReference( $this->membership_path() )->set(
 				array(
 					'created'   => $created_timestamp,
 					'quiz_id'   => (int) $this->quiz_id,
@@ -314,14 +415,78 @@ class Groups {
 				)
 			);
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
-			return new WP_Error(
-				'firebase_error',
-				'Group creation failed.',
-				array( 'status' => 503 )
-			);
+			if ( true === $recorded ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- No admin is present when a visitor's create fails.
+				error_log( sprintf( '[prc-quiz-builder] Could not write %s after its ownership row; the group stays: %s', $this->membership_path(), $e->getMessage() ) );
+				return $this->group_id;
+			}
+			$this->remove_partial_group( $accounts );
+			return $this->group_creation_failed_error();
 		}
 
 		return $this->group_id;
+	}
+
+	/**
+	 * Ask User Accounts to record the owner: one Firestore commit with the
+	 * ownership row and its `quizGroupCreated` event.
+	 *
+	 * @param mixed $group_name The stored group name.
+	 * @return mixed `true` once the row exists; a WP_Error when it was not written
+	 *               or the result is unknown; `null` (or any other value) while
+	 *               User Accounts does not record owners.
+	 */
+	private function record_owner( $group_name ) {
+		return apply_filters(
+			self::RECORD_OWNER_FILTER,
+			null,
+			$this->owner_id,
+			array(
+				'group_id'  => (string) $this->group_id,
+				'quiz_id'   => (int) $this->quiz_id,
+				'quiz_slug' => $this->quiz_slug,
+				'name'      => $group_name,
+				'site_id'   => get_current_blog_id(),
+			)
+		);
+	}
+
+	/**
+	 * WP_Error returned when a group write fails.
+	 *
+	 * @return WP_Error
+	 */
+	private function group_creation_failed_error() {
+		return new WP_Error(
+			'firebase_error',
+			'Group creation failed.',
+			array( 'status' => 503 )
+		);
+	}
+
+	/**
+	 * Undo a create whose owner record or membership write failed.
+	 *
+	 * A timed-out membership write may still have landed, so both nodes are
+	 * removed. Removing a missing node does nothing, so each removal is safe
+	 * to run whether or not its write landed. A failed removal is logged and
+	 * does not stop the other one.
+	 *
+	 * @param Database_Target $accounts User-accounts target.
+	 */
+	private function remove_partial_group( Database_Target $accounts ) {
+		$nodes = array(
+			array( $this->target->db, $this->group_path() ),
+			array( $accounts->db, $this->membership_path() ),
+		);
+		foreach ( $nodes as list( $db, $path ) ) {
+			try {
+				$db->getReference( $path )->remove();
+			} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- No admin is present when a visitor's create fails.
+				error_log( sprintf( '[prc-quiz-builder] Could not remove %s after a failed group create: %s', $path, $e->getMessage() ) );
+			}
+		}
 	}
 
 	/**
@@ -421,11 +586,11 @@ class Groups {
 		}
 		$answers = array_values( $answers );
 
-		$group_path = 'quiz/' . $this->quiz_id . '/groups/' . $this->group_id;
+		$group_path = $this->group_path();
 
 		try {
 			if ( null !== $submission_id ) {
-				$this->db->getReference()->update(
+				$this->target->db->getReference()->update(
 					array(
 						$group_path . '/' . self::SUBMISSIONS_KEY . '/' . $submission_id => self::encode_submission_node( $score, $answers ),
 						$group_path . '/last_updated' => gmdate( 'Y-m-d H:i:s' ),
@@ -444,7 +609,7 @@ class Groups {
 			foreach ( $answers as $answer_uuid ) {
 				$updates[ 'answers/' . $answer_uuid ] = $increment;
 			}
-			$this->db->getReference( $group_path )->update( $updates );
+			$this->target->db->getReference( $group_path )->update( $updates );
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return new WP_Error(
 				'firebase_error',
@@ -472,7 +637,7 @@ class Groups {
 			return $this->firebase_unavailable_error();
 		}
 		try {
-			$this->db->getReference( 'quiz/' . $this->quiz_id . '/groups/' . $this->group_id )->getChildKeys();
+			$this->target->db->getReference( $this->group_path() )->getChildKeys();
 			return true;
 		} catch ( \OutOfRangeException $e ) {
 			return false;
@@ -483,6 +648,117 @@ class Groups {
 				array( 'status' => 503 )
 			);
 		}
+	}
+
+	/**
+	 * The number of responses in the group: the stored `total` plus one for each submission node.
+	 *
+	 * Two small reads: `total`, and a shallow read of `submissions` (keys only).
+	 * A third shallow read of the group runs only when both are empty, to tell
+	 * an empty group from a missing one. No read returns the tallies, the
+	 * answers, or a submission node's value. A submission node counts whatever
+	 * its value, as in get_all_for_quiz(). Any throwable from a read (a token
+	 * fetch fails outside DatabaseException) is a WP_Error, as in Archetypes.
+	 *
+	 * @return int|false|WP_Error False when there is no group node.
+	 */
+	public function response_count() {
+		if ( empty( $this->quiz_id ) || empty( $this->group_id ) ) {
+			return false;
+		}
+		if ( ! $this->is_available() ) {
+			return $this->firebase_unavailable_error();
+		}
+		$db   = $this->target->db;
+		$path = $this->group_path();
+		try {
+			$total = $db->getReference( $path . '/total' )->getValue();
+			$count = ( is_numeric( $total ) ? (int) $total : 0 ) + self::child_count( $db->getReference( $path . '/' . self::SUBMISSIONS_KEY ) );
+			if ( null === $total && 0 === $count && 0 === self::child_count( $db->getReference( $path ) ) ) {
+				return false;
+			}
+			return $count;
+		} catch ( \Throwable $e ) {
+			return new WP_Error(
+				'firebase_error',
+				'Group lookup failed.',
+				array( 'status' => 503 )
+			);
+		}
+	}
+
+	/**
+	 * The number of children of a node, from a shallow read. Zero when the node is missing or has no children.
+	 *
+	 * @param object $reference Database reference.
+	 * @return int
+	 */
+	private static function child_count( $reference ): int {
+		try {
+			return count( $reference->getChildKeys() );
+		} catch ( \OutOfRangeException $e ) {
+			return 0;
+		}
+	}
+
+	/**
+	 * Set `owner` and `name` to `DELETED_OWNER` when the owner deletes their account.
+	 *
+	 * The tallies, answers, submissions, and `last_updated` do not change, so
+	 * the results link keeps working. The reads are small: the `owner` value,
+	 * and a shallow read when there is no owner. The method runs again safely:
+	 * a group that is already anonymized, a missing group, and a group of
+	 * another owner get no write.
+	 *
+	 * @param string $uid Firebase uid of the owner who is deleting their account.
+	 * @return true|WP_Error True when the group is anonymized or needs no write.
+	 */
+	public function anonymize_owner( string $uid ) {
+		if ( '' === $uid ) {
+			return new WP_Error( 'invalid_owner', 'An owner uid is required.', array( 'status' => 400 ) );
+		}
+		foreach ( array( array( $this->quiz_id, 'quiz ID' ), array( $this->group_id, 'group ID' ) ) as list( $val, $label ) ) {
+			$valid = self::validate_path_segment( $val, $label );
+			if ( is_wp_error( $valid ) ) {
+				return $valid;
+			}
+		}
+		if ( ! $this->is_available() ) {
+			return $this->firebase_unavailable_error();
+		}
+
+		$group = $this->target->db->getReference( $this->group_path() );
+		try {
+			$owner = $group->getChild( 'owner' )->getValue();
+			if ( self::DELETED_OWNER === $owner ) {
+				return true;
+			}
+			if ( null !== $owner && $uid !== $owner ) {
+				do_action( 'qm/warning', 'Group ' . $this->group_id . ' has another owner. It was not anonymized.' );
+				return true;
+			}
+			if ( null === $owner ) {
+				try {
+					$group->getChildKeys();
+				} catch ( \OutOfRangeException $e ) {
+					return true;
+				}
+			}
+			$group->update(
+				array(
+					'owner' => self::DELETED_OWNER,
+					'name'  => self::DELETED_OWNER,
+				)
+			);
+		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
+			return new WP_Error(
+				'firebase_error',
+				'Group anonymize failed.',
+				array( 'status' => 503 )
+			);
+		}
+
+		return true;
 	}
 
 	/**
@@ -602,16 +878,14 @@ class Groups {
 			);
 		}
 
-		$firebase = new \PRC\Platform\Firebase();
-		$db       = $firebase->get_database(
-			null,
+		$target = Quiz_Database::quiz_builder(
 			array(
 				'timeout'         => Archetypes::HTTP_TIMEOUT,
 				'connect_timeout' => Archetypes::HTTP_CONNECT_TIMEOUT,
 			)
 		);
 
-		if ( null === $db || is_wp_error( $db ) ) {
+		if ( null === $target ) {
 			return new WP_Error(
 				'firebase_not_configured',
 				'Firebase database is not configured.',
@@ -620,8 +894,8 @@ class Groups {
 		}
 
 		try {
-			$groups = $db
-				->getReference( 'quiz/' . $quiz_id . '/groups' )
+			$groups = $target->db
+				->getReference( $target->path( 'quiz/' . $quiz_id . '/groups' ) )
 				->getValue();
 
 			if ( empty( $groups ) || ! is_array( $groups ) ) {

@@ -11,6 +11,9 @@ use WP_Error;
 
 /**
  * Archetypes class.
+ *
+ * Archetypes live at `quiz/{quiz_id}/archetypes/{hash}` on the quiz-builder
+ * target.
  */
 class Archetypes {
 	/**
@@ -110,11 +113,11 @@ class Archetypes {
 	public $hash;
 
 	/**
-	 * The database.
+	 * Quiz-builder database target, or null when Firebase is unavailable.
 	 *
-	 * @var \Firebase\Firebase\Database
+	 * @var \PRC\Platform\Firebase\Database_Target|null
 	 */
-	public $db;
+	public $target;
 
 	/**
 	 * Constructor.
@@ -129,15 +132,12 @@ class Archetypes {
 				'hash'    => null,
 			)
 		);
-		$firebase      = new \PRC\Platform\Firebase();
-		$db            = $firebase->get_database(
-			null, // PRC-138: replace with 'quiz-builder'. The timeouts below still apply to a named database.
+		$this->target  = Quiz_Database::quiz_builder(
 			array(
 				'timeout'         => self::HTTP_TIMEOUT,
 				'connect_timeout' => self::HTTP_CONNECT_TIMEOUT,
 			)
 		);
-		$this->db      = is_wp_error( $db ) ? null : $db;
 		$this->quiz_id = $args['quiz_id'];
 		if ( ! $this->is_valid_hash( $args['hash'] ) ) {
 			return;
@@ -161,7 +161,7 @@ class Archetypes {
 	 * @return bool
 	 */
 	public function is_available() {
-		return null !== $this->db;
+		return null !== $this->target;
 	}
 
 	/**
@@ -187,15 +187,15 @@ class Archetypes {
 			return $this->firebase_unavailable_error();
 		}
 
-		$quiz_id = $this->quiz_id;
+		$quiz_path = $this->target->path( 'quiz/' . $this->quiz_id );
 		try {
 			// Check if the quiz exists in the db, if not, lets set it up.
-			$quiz_entry = $this->db->getReference( 'quiz/' . $quiz_id )->getValue();
+			$quiz_entry = $this->target->db->getReference( $quiz_path )->getValue();
 			if ( empty( $quiz_entry ) ) {
 				$quiz_entry = array(
 					'archetypes' => '',
 				);
-				$this->db->getReference( 'quiz/' . $quiz_id )->set( $quiz_entry );
+				$this->target->db->getReference( $quiz_path )->set( $quiz_entry );
 			}
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return new WP_Error(
@@ -225,7 +225,7 @@ class Archetypes {
 		$this->bump_cache_generation();
 
 		try {
-			return $this->db->getReference( 'quiz/' . $this->quiz_id . '/archetypes' )->set( null );
+			return $this->target->db->getReference( $this->target->path( 'quiz/' . $this->quiz_id . '/archetypes' ) )->set( null );
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return new WP_Error(
 				'firebase_error',
@@ -270,23 +270,26 @@ class Archetypes {
 		if ( empty( $this->hash ) ) {
 			throw new \LogicException( 'An archetype reference needs a valid hash.' );
 		}
-		return 'quiz/' . $this->quiz_id . '/archetypes/' . $this->hash;
+		return $this->target->path( 'quiz/' . $this->quiz_id . '/archetypes/' . $this->hash );
 	}
 
 	/**
 	 * Build an archetype object-cache key for a quiz + hash pair.
 	 *
 	 * Includes the per-quiz generation so a purge can invalidate all prior
-	 * positive entries without enumerating them.
+	 * positive entries without enumerating them, and the database scope so an
+	 * entry read from the old database is not served after the cutover.
 	 *
 	 * @param mixed  $quiz_id Quiz post ID.
 	 * @param string $hash    Archetype hash.
+	 * @param string $scope   Database scope (`Database_Target::$scope`).
 	 * @return string
 	 */
-	public static function build_cache_key( $quiz_id, string $hash ): string {
+	public static function build_cache_key( $quiz_id, string $hash, string $scope ): string {
 		return md5(
 			wp_json_encode(
 				array(
+					'scope'   => $scope,
 					'quiz_id' => $quiz_id,
 					'hash'    => $hash,
 					'gen'     => self::get_cache_generation( $quiz_id ),
@@ -301,7 +304,7 @@ class Archetypes {
 	 * @return string
 	 */
 	public function get_cache_key() {
-		return self::build_cache_key( $this->quiz_id, (string) $this->hash );
+		return self::build_cache_key( $this->quiz_id, (string) $this->hash, (string) $this->target?->scope );
 	}
 
 	/**
@@ -411,7 +414,7 @@ class Archetypes {
 		try {
 			// Keys sort as hit_ids, hits, score, submission. Starting at `score` skips the
 			// hit ledger, so the read does not grow with the number of submissions.
-			$existing_archetype = $this->db->getReference( $this->archetype_ref() )->orderByKey()->startAt( self::READ_FROM_KEY )->getValue();
+			$existing_archetype = $this->target->db->getReference( $this->archetype_ref() )->orderByKey()->startAt( self::READ_FROM_KEY )->getValue();
 		} catch ( \Throwable $e ) {
 			wp_cache_set( $this->get_unavailable_cache_key(), 1, Object_Cache::ARCHETYPES_GROUP, Object_Cache::ARCHETYPES_UNAVAILABLE_TTL );
 			return new WP_Error(
@@ -509,7 +512,7 @@ class Archetypes {
 		try {
 			if ( null !== $submission_id ) {
 				$ref = $this->archetype_ref();
-				$this->db->getReference()->update(
+				$this->target->db->getReference()->update(
 					array(
 						$ref . '/score'      => $score,
 						$ref . '/submission' => $submission,
@@ -518,7 +521,7 @@ class Archetypes {
 				);
 			} else {
 				$new_archetype['hits'] = 1;
-				$this->db->getReference( $this->archetype_ref() )->set( $new_archetype );
+				$this->target->db->getReference( $this->archetype_ref() )->set( $new_archetype );
 			}
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return new WP_Error(
@@ -561,9 +564,9 @@ class Archetypes {
 
 		try {
 			if ( null !== $submission_id ) {
-				$this->db->getReference( $this->archetype_ref() . '/' . self::HIT_IDS_KEY . '/' . $submission_id )->set( true );
+				$this->target->db->getReference( $this->archetype_ref() . '/' . self::HIT_IDS_KEY . '/' . $submission_id )->set( true );
 			} else {
-				$this->db->getReference( $this->archetype_ref() )->update(
+				$this->target->db->getReference( $this->archetype_ref() )->update(
 					array( 'hits' => array( '.sv' => array( 'increment' => 1 ) ) )
 				);
 			}

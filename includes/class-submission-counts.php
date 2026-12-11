@@ -24,9 +24,10 @@
  * meta had, so the editor panel, stats modal, and DataViews need no JS change.
  * Submits only ever increment `live`, so adjusting `legacy` never races them.
  *
- * PRC-138: the per-feature database move changes `ref()` only (the handle and
- * the `{siteId}/` prefix). The counts paths above must also be added to the
- * PRC-138 copy inventory, or increments written after the copy are lost.
+ * `ref()` resolves these paths on the quiz-builder target, under its
+ * `{blogId}/` prefix once the target's URL is set. Cache keys carry the
+ * target's scope, so counts cached from the old database are not served
+ * after the cutover.
  *
  * @package PRC\Platform\Quiz
  */
@@ -86,68 +87,24 @@ class Submission_Counts {
 	 *
 	 * Every read and write goes through the reference this returns. Pass a
 	 * path relative to the counts root, or none for the root itself (used for
-	 * multi-path updates). Paths are joined onto the base path and resolved
-	 * on the database handle directly: Kreait's `Reference::getChild()` on the
-	 * root yields a `//path` URL that reads as empty, so it is not used here.
-	 *
-	 * To move counts to the per-feature database (PRC-138), change the two
-	 * marked lines: the database handle and the base path.
+	 * multi-path updates). The path is joined onto the target's prefix and
+	 * resolved on the database handle. Kreait's `Reference::getChild()` on the
+	 * root yields a `//path` URL that reads as empty.
 	 *
 	 * @param string $path Path relative to the counts root.
 	 * @return object|null Kreait Reference, or null when Firebase is unavailable.
 	 */
 	public static function ref( string $path = '' ) {
-		$db = self::connect(); // PRC-138: replace with \PRC\Platform\Firebase::get_database( 'quiz-builder' ).
-		if ( null === $db ) {
+		$target = Quiz_Database::quiz_builder(
+			array(
+				'timeout'         => self::TIMEOUT,
+				'connect_timeout' => self::CONNECT_TIMEOUT,
+			)
+		);
+		if ( null === $target ) {
 			return null;
 		}
-		$base_path = ''; // PRC-138: replace with $site_id . '/'.
-		return $db->getReference( trim( $base_path . '/' . $path, '/' ) );
-	}
-
-	/**
-	 * Resolve a Firebase database handle with short timeouts.
-	 *
-	 * Uses the service account's default database, the same one the rest of
-	 * the quiz code uses today.
-	 *
-	 * @return object|null Kreait Database, or null when Firebase is not configured.
-	 */
-	private static function connect() {
-		/**
-		 * Filters the Firebase database used for submission counts.
-		 *
-		 * Lets tests and the future per-feature database registry supply a handle.
-		 *
-		 * @param object|null $db Database handle, or null to use the platform default.
-		 */
-		$db = apply_filters( 'prc_quiz_submission_counts_database', null );
-		if ( null !== $db ) {
-			return $db;
-		}
-
-		if ( ! class_exists( '\PRC\Platform\Firebase' ) ) {
-			return null;
-		}
-
-		$firebase = new \PRC\Platform\Firebase();
-		if ( null === $firebase->db ) {
-			return null;
-		}
-
-		$options_class = '\Kreait\Firebase\Http\HttpClientOptions';
-		if ( null !== $firebase->instance && class_exists( $options_class ) ) {
-			try {
-				$options = $options_class::default()
-					->withConnectTimeout( self::CONNECT_TIMEOUT )
-					->withTimeout( self::TIMEOUT );
-				return $firebase->instance->withHttpClientOptions( $options )->createDatabase();
-			} catch ( \Throwable $e ) {
-				self::log_failure( 'connect', $e );
-			}
-		}
-
-		return $firebase->db;
+		return $target->db->getReference( trim( $target->path( $path ), '/' ) );
 	}
 
 	/**
@@ -373,7 +330,8 @@ class Submission_Counts {
 	 * @return array
 	 */
 	public static function get_report( int $quiz_id ): array {
-		$cache_key = 'quiz_' . $quiz_id;
+		$scope     = Quiz_Database::cache_scope();
+		$cache_key = self::cache_key( $scope, 'quiz_' . $quiz_id );
 		$cached    = wp_cache_get( $cache_key, Object_Cache::SUBMISSION_COUNTS_GROUP );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -381,13 +339,13 @@ class Submission_Counts {
 
 		$meta_report = self::get_meta_report( $quiz_id );
 
-		if ( self::is_unavailable() ) {
+		if ( self::is_unavailable( $scope ) ) {
 			return self::counts_to_report( self::report_to_counts( $meta_report ) );
 		}
 
 		$node = self::fetch_counts_node( $quiz_id );
 		if ( is_wp_error( $node ) ) {
-			self::mark_unavailable( $node );
+			self::mark_unavailable( $scope, $node );
 			return self::counts_to_report( self::report_to_counts( $meta_report ) );
 		}
 
@@ -507,30 +465,32 @@ class Submission_Counts {
 	 * @return array<int, array>|null Index keyed by quiz ID, or null when Firebase is unavailable.
 	 */
 	private static function get_index(): ?array {
-		$cached = wp_cache_get( self::INDEX_CACHE_KEY, Object_Cache::SUBMISSION_COUNTS_GROUP );
+		$scope     = Quiz_Database::cache_scope();
+		$cache_key = self::cache_key( $scope, self::INDEX_CACHE_KEY );
+		$cached    = wp_cache_get( $cache_key, Object_Cache::SUBMISSION_COUNTS_GROUP );
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
 
-		if ( self::is_unavailable() ) {
+		if ( self::is_unavailable( $scope ) ) {
 			return null;
 		}
 
 		$ref = self::ref( 'quizTotals' );
 		if ( null === $ref ) {
-			self::mark_unavailable( 'Firebase database is not configured.' );
+			self::mark_unavailable( $scope, 'Firebase database is not configured.' );
 			return null;
 		}
 
 		try {
 			$index = $ref->getValue();
 		} catch ( \Throwable $e ) {
-			self::mark_unavailable( $e );
+			self::mark_unavailable( $scope, $e );
 			return null;
 		}
 
 		$index = is_array( $index ) ? $index : array();
-		wp_cache_set( self::INDEX_CACHE_KEY, $index, Object_Cache::SUBMISSION_COUNTS_GROUP, Object_Cache::SUBMISSION_COUNTS_TTL );
+		wp_cache_set( $cache_key, $index, Object_Cache::SUBMISSION_COUNTS_GROUP, Object_Cache::SUBMISSION_COUNTS_TTL );
 
 		return $index;
 	}
@@ -627,10 +587,22 @@ class Submission_Counts {
 	 * @param int[] $quiz_ids Quiz post IDs.
 	 */
 	public static function forget( array $quiz_ids ): void {
+		$scope = Quiz_Database::cache_scope();
 		foreach ( $quiz_ids as $quiz_id ) {
-			wp_cache_delete( 'quiz_' . (int) $quiz_id, Object_Cache::SUBMISSION_COUNTS_GROUP );
+			wp_cache_delete( self::cache_key( $scope, 'quiz_' . (int) $quiz_id ), Object_Cache::SUBMISSION_COUNTS_GROUP );
 		}
-		wp_cache_delete( self::INDEX_CACHE_KEY, Object_Cache::SUBMISSION_COUNTS_GROUP );
+		wp_cache_delete( self::cache_key( $scope, self::INDEX_CACHE_KEY ), Object_Cache::SUBMISSION_COUNTS_GROUP );
+	}
+
+	/**
+	 * Object-cache key for a value read from the database with this scope.
+	 *
+	 * @param string $scope Database scope from {@see Quiz_Database::cache_scope()}.
+	 * @param string $key   Key within the scope.
+	 * @return string
+	 */
+	private static function cache_key( string $scope, string $key ): string {
+		return $scope . ':' . $key;
 	}
 
 	/**
@@ -647,21 +619,23 @@ class Submission_Counts {
 	}
 
 	/**
-	 * Whether the unavailable marker is set.
+	 * Whether the unavailable marker is set for this database.
 	 *
+	 * @param string $scope Database scope.
 	 * @return bool
 	 */
-	private static function is_unavailable(): bool {
-		return false !== wp_cache_get( self::UNAVAILABLE_CACHE_KEY, Object_Cache::SUBMISSION_COUNTS_GROUP );
+	private static function is_unavailable( string $scope ): bool {
+		return false !== wp_cache_get( self::cache_key( $scope, self::UNAVAILABLE_CACHE_KEY ), Object_Cache::SUBMISSION_COUNTS_GROUP );
 	}
 
 	/**
-	 * Set the short unavailable marker and log why.
+	 * Set the short unavailable marker for this database and log why.
 	 *
+	 * @param string                     $scope Database scope.
 	 * @param \Throwable|WP_Error|string $error Failure.
 	 */
-	private static function mark_unavailable( $error ): void {
-		wp_cache_set( self::UNAVAILABLE_CACHE_KEY, 1, Object_Cache::SUBMISSION_COUNTS_GROUP, Object_Cache::SUBMISSION_COUNTS_UNAVAILABLE_TTL );
+	private static function mark_unavailable( string $scope, $error ): void {
+		wp_cache_set( self::cache_key( $scope, self::UNAVAILABLE_CACHE_KEY ), 1, Object_Cache::SUBMISSION_COUNTS_GROUP, Object_Cache::SUBMISSION_COUNTS_UNAVAILABLE_TTL );
 		self::log_failure( 'read', $error );
 	}
 
