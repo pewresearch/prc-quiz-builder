@@ -3,7 +3,7 @@
         'name' => 'prc/quiz-builder',
         'pretty_version' => 'dev-trunk',
         'version' => 'dev-trunk',
-        'reference' => 'a39ac402da9a9410ac747f151b0c261a5032620e',
+        'reference' => '6feca8affcd0980ddc36bcde5ec41d64cfbbe688',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -238,7 +238,7 @@
         'prc/quiz-builder' => array(
             'pretty_version' => 'dev-trunk',
             'version' => 'dev-trunk',
-            'reference' => 'a39ac402da9a9410ac747f151b0c261a5032620e',
+            'reference' => '6feca8affcd0980ddc36bcde5ec41d64cfbbe688',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
