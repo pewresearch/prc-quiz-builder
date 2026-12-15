@@ -251,38 +251,85 @@ class Plugin {
 	}
 
 	/**
-	 * Include a file from the plugin's includes directory.
+	 * Get the block directory names under a blocks directory.
 	 *
-	 * @param mixed $block_file_name The block file name.
-	 * @return WP_Error|void
+	 * Only a directory with a block.json is a block. Webpack also writes
+	 * JS-only entries (admin-dataview, admin-dataview-fields) into build/.
+	 * The bindings block class is required by the constructor.
+	 *
+	 * @param string $blocks_dir Absolute path to `src` or `build`.
+	 * @return string[] Block directory names.
 	 */
-	private function include_block( $block_file_name ) {
-		$dir             = wp_get_environment_type() === 'local' ? 'src' : 'build';
-		$block_file_path = $dir . '/' . $block_file_name . '/class-' . $block_file_name . '.php';
-		if ( file_exists( plugin_dir_path( __DIR__ ) . $block_file_path ) ) {
-			require_once plugin_dir_path( __DIR__ ) . $block_file_path;
-		} else {
-			return new WP_Error( 'prc_quiz_block_missing', __( 'Block missing.', 'prc' ) );
+	public static function get_block_names( string $blocks_dir ): array {
+		$dirs = glob( $blocks_dir . '/*', GLOB_ONLYDIR );
+		if ( ! is_array( $dirs ) ) {
+			return array();
 		}
+		$names = array();
+		foreach ( $dirs as $dir ) {
+			$name = basename( $dir );
+			if ( 'bindings' === $name || ! file_exists( $dir . '/block.json' ) ) {
+				continue;
+			}
+			$names[] = $name;
+		}
+		return $names;
 	}
 
 	/**
-	 * Include all blocks from the plugin's /blocks directory.
+	 * Include a block PHP class file.
+	 *
+	 * Runs during plugin bootstrap (before `init`), so it must not call
+	 * translation functions.
+	 *
+	 * @param string $blocks_dir      Relative blocks directory (`src` or `build`).
+	 * @param string $block_file_name The block directory name.
+	 * @return WP_Error|null
+	 */
+	private function include_block( string $blocks_dir, string $block_file_name ): WP_Error|null {
+		$block_file_path = $blocks_dir . '/' . $block_file_name . '/class-' . $block_file_name . '.php';
+		if ( file_exists( plugin_dir_path( __DIR__ ) . $block_file_path ) ) {
+			require_once plugin_dir_path( __DIR__ ) . $block_file_path;
+			return null;
+		}
+		return new WP_Error(
+			'prc_quiz_block_missing',
+			'prc-quiz-builder: block class missing: ' . $block_file_path,
+			array( 'path' => $block_file_path )
+		);
+	}
+
+	/**
+	 * Log a missing block class at most once an hour per path.
+	 *
+	 * The check runs on every PHP request, so without a limit one broken
+	 * deploy writes a log line per request.
+	 *
+	 * @param WP_Error $error The include_block() error.
+	 * @return bool True when the line was logged.
+	 */
+	public static function log_missing_block( WP_Error $error ): bool {
+		$data = $error->get_error_data();
+		$path = is_array( $data ) && isset( $data['path'] ) ? (string) $data['path'] : $error->get_error_message();
+		if ( function_exists( 'wp_cache_add' ) && ! wp_cache_add( 'missing-block:' . md5( $path ), 1, 'prc-quiz-builder', HOUR_IN_SECONDS ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		error_log( $error->get_error_message() );
+		return true;
+	}
+
+	/**
+	 * Include all block classes from the environment's blocks directory.
 	 *
 	 * @return void
 	 */
-	private function load_blocks() {
-		$block_files = glob( PRC_QUIZ_DIR . '/build/*', GLOB_ONLYDIR );
-		foreach ( $block_files as $block ) {
-			$block = basename( $block );
-			// Not Gutenberg block types. Bindings PHP is required above.
-			if ( in_array( $block, array( 'bindings', 'admin-dataview' ), true ) ) {
-				continue;
-			}
-			$loaded = $this->include_block( $block );
+	private function load_blocks(): void {
+		$blocks_dir = 'local' === wp_get_environment_type() ? 'src' : 'build';
+		foreach ( self::get_block_names( PRC_QUIZ_DIR . '/' . $blocks_dir ) as $block ) {
+			$loaded = $this->include_block( $blocks_dir, $block );
 			if ( is_wp_error( $loaded ) ) {
-				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-				error_log( $loaded->get_error_message() );
+				self::log_missing_block( $loaded );
 			}
 		}
 	}

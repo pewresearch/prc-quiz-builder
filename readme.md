@@ -340,8 +340,8 @@ Service account generation is documented in [`docs/dependency-auth.md`](../../do
 ### Blocks not appearing after a build
 
 **Symptom**: `prc-quiz/controller` (or any quiz block) is missing from the editor or throws a "block is invalid" error.  
-**Cause**: `load_blocks()` globs `build/*/` for block directories and calls `include_block()` on each. If a compiled PHP file is missing from `build/{block-name}/class-{block-name}.php`, the error is logged but swallowed silently — the block just won't register.  
-**Fix**: Run `npx turbo build --filter=@prc/quiz-builder` and confirm PHP files exist under `build/`. Check PHP error logs for `Block missing.` entries.
+**Cause**: `load_blocks()` treats each `build/*/` directory with a `block.json` as a block and calls `include_block()` on it. If the compiled PHP file `build/{block-name}/class-{block-name}.php` is missing, the block does not register. The error is logged at most once an hour per path.  
+**Fix**: Run `npx turbo build --filter=@prc/quiz-builder` and confirm PHP files exist under `build/`. Check PHP error logs for `prc-quiz-builder: block class missing:` entries; each one names the missing file.
 
 ### Quiz submissions failing silently
 
