@@ -5,7 +5,7 @@
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-assets by chunk 44.5 KiB (id hint: style) 22 assets
+assets by chunk 43.7 KiB (id hint: style) 22 assets
 assets by path [1m[32mbindings/[39m[22m 40.7 KiB 6 assets
 assets by chunk 1.06 MiB (name: controller/index) 4 assets
 assets by chunk 1000 KiB (name: result-table/index) 4 assets
@@ -22,9 +22,9 @@ assets by path [1m[32mresults/*.php[39m[22m 14 KiB 2 assets
 + 22 assets
 orphan modules 8.13 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3900 modules
 runtime modules 31.9 KiB 43 modules
-built modules 24.5 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
-  cacheable modules 24.5 KiB (css/mini-extract) 16.9 KiB (javascript)
-    modules by path [1m./src/[39m[22m 24.5 KiB 24 modules
+built modules 24.1 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
+  cacheable modules 24.1 KiB (css/mini-extract) 16.9 KiB (javascript)
+    modules by path [1m./src/[39m[22m 24.1 KiB 24 modules
     javascript modules 16.9 KiB
       modules by path [1m../../node_modules/use-sync-external-store/[39m[22m 5.03 KiB
         modules by path [1m../../node_modules/use-sync-external-store/shim/*.js[39m[22m 496 bytes 2 modules
@@ -64,11 +64,11 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 55931 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 68079 ms
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
-assets by chunk 44.5 KiB (id hint: style) 22 assets
+assets by chunk 43.7 KiB (id hint: style) 22 assets
 assets by path [1m[32mbindings/[39m[22m 40.7 KiB 6 assets
 assets by chunk 1.06 MiB (name: controller/index) 4 assets
 assets by chunk 1000 KiB (name: result-table/index) 4 assets
@@ -85,9 +85,9 @@ assets by path [1m[32mresults/*.php[39m[22m 14 KiB 2 assets
 + 22 assets
 orphan modules 8.13 MiB (javascript) 22 KiB (runtime) [1m[33m[orphan][39m[22m 3900 modules
 runtime modules 31.9 KiB 43 modules
-built modules 24.5 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
-  cacheable modules 24.5 KiB (css/mini-extract) 16.9 KiB (javascript)
-    modules by path [1m./src/[39m[22m 24.5 KiB 24 modules
+built modules 24.1 KiB (css/mini-extract) 5.59 MiB (javascript) [1m[33m[built][39m[22m
+  cacheable modules 24.1 KiB (css/mini-extract) 16.9 KiB (javascript)
+    modules by path [1m./src/[39m[22m 24.1 KiB 24 modules
     javascript modules 16.9 KiB
       modules by path [1m../../node_modules/use-sync-external-store/[39m[22m 5.03 KiB
         modules by path [1m../../node_modules/use-sync-external-store/shim/*.js[39m[22m 496 bytes 2 modules
@@ -127,7 +127,7 @@ Entrypoints:
 You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
 For more info visit https://webpack.js.org/guides/code-splitting/[39m[22m
 
-webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 21997 ms
+webpack 5.106.2 compiled with [1m[33m3 warnings[39m[22m in 33157 ms
 
 assets by path [1m[32mcontroller/[39m[22m 33.2 KiB 2 assets
 assets by path [1m[32manswer/[39m[22m 17.3 KiB 2 assets
@@ -155,7 +155,7 @@ built modules 302 KiB [1m[33m[built][39m[22m
     [1m../../node_modules/charenc/charenc.js[39m[22m 850 bytes [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
     [1m../../node_modules/is-buffer/index.js[39m[22m 698 bytes [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
   [1mexternal "@wordpress/interactivity-router"[39m[22m 42 bytes [1m[33m[optional][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 4928 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 5734 ms
 Block metadata PHP file generated at: build/blocks-manifest.php
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
@@ -203,7 +203,7 @@ src/admin-dataview/style.scss 2:9  root stylesheet
  @ ./src/admin-dataview/style.scss
  @ ./src/admin-dataview/index.jsx 14:0-22
 
-webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 645 ms
+webpack 5.106.2 compiled with [1m[33m2 warnings[39m[22m in 1683 ms
 Browserslist: browsers data (caniuse-lite) is 8 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
@@ -211,4 +211,4 @@ asset [1m[32mindex.js[39m[22m 1.24 KiB [1m[32m[emitted][39m[22m [javascr
 orphan modules 232 KiB [1m[33m[orphan][39m[22m 328 modules
 runtime modules 396 bytes 2 modules
 [1m./src/admin-dataview/fields.jsx + 5 modules[39m[22m 2.42 KiB [1m[31m[not cacheable][39m[22m [1m[33m[built][39m[22m [1m[33m[code generated][39m[22m
-webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 532 ms
+webpack 5.106.2 compiled [1m[32msuccessfully[39m[22m in 1414 ms

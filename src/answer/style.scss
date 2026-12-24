@@ -4,9 +4,9 @@
 	// width: 100%;
 
 	// All of these values can be overriden in the editor.
-	background: white;
-	border: 1px solid #ccc;
-	color: #2a2a2a;
+	background: light-dark(white, #2a2a2a);
+	border: 1px solid light-dark(#ccc, #565656);
+	color: light-dark(#2a2a2a, #d9d9d9);
 	font-family: var(--wp--preset--font-family--sans-serif);
 	font-size: 1.1428571429rem;
 	text-align: center;
@@ -21,8 +21,11 @@
 	touch-action: manipulation;
 
 	&:hover {
-		background-color: var(--quiz-answer-active-background-color, #eaeaea);
-		color: var(--quiz-answer-active-color, black);
+		background-color: var(
+			--quiz-answer-active-background-color,
+			light-dark(#eaeaea, #3a3a3a)
+		);
+		color: var(--quiz-answer-active-color, light-dark(black, #f0f0f0));
 	}
 
 	&[disabled],
@@ -36,13 +39,16 @@
 	}
 
 	&.is-active {
-		background-color: var(--quiz-answer-active-background-color, #eaeaea);
-		color: var(--quiz-answer-active-color, black);
+		background-color: var(
+			--quiz-answer-active-background-color,
+			light-dark(#eaeaea, #3a3a3a)
+		);
+		color: var(--quiz-answer-active-color, light-dark(black, #f0f0f0));
 		font-weight: bold;
 	}
 
 	&.is-correct {
-		border-color: black !important;
+		border-color: light-dark(black, #f0f0f0) !important;
 	}
 
 	&.is-not-sure {
@@ -50,52 +56,13 @@
 	}
 
 	&.is-feedback-correct {
-		border-color: #1a7f37 !important;
+		border-color: light-dark(#1a7f37, #3fb950) !important;
 		border-width: 2px;
 	}
 
 	&.is-feedback-incorrect {
-		border-color: #c5221f !important;
+		border-color: light-dark(#c5221f, #f85149) !important;
 		border-width: 2px;
-	}
-
-	// Dark mode support for logged-in users
-	@media (prefers-color-scheme: dark) {
-		background: #2a2a2a;
-		border-color: #565656;
-		color: #d9d9d9;
-
-		&:hover {
-			background-color: var(
-				--quiz-answer-active-background-color,
-				#3a3a3a
-			);
-			color: var(--quiz-answer-active-color, #f0f0f0);
-		}
-
-		&.is-active {
-			background-color: var(
-				--quiz-answer-active-background-color,
-				#3a3a3a
-			);
-			color: var(--quiz-answer-active-color, #f0f0f0);
-		}
-
-		&.is-correct {
-			border-color: #f0f0f0 !important;
-		}
-
-		&.is-not-sure {
-			border-style: dashed;
-		}
-
-		&.is-feedback-correct {
-			border-color: #3fb950 !important;
-		}
-
-		&.is-feedback-incorrect {
-			border-color: #f85149 !important;
-		}
 	}
 
 	&.is-conditional {
