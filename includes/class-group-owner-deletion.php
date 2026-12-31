@@ -76,7 +76,31 @@ class Group_Owner_Deletion {
 				'group_id' => $group['group_id'],
 			)
 		);
-		return $groups->anonymize_owner( $uid );
+
+		$anonymized = $groups->anonymize_owner( $uid );
+		if ( true === $anonymized ) {
+			self::purge_cached_group( $site_id, $group['group_id'] );
+		}
+		return $anonymized;
+	}
+
+	/**
+	 * Drop the cached copies of a group, which may still hold the owner's group name.
+	 *
+	 * @param int    $site_id  Blog ID of the quiz.
+	 * @param string $group_id Group ID.
+	 */
+	private static function purge_cached_group( int $site_id, string $group_id ): void {
+		if ( get_current_blog_id() === $site_id ) {
+			Object_Cache::purge_group_data( $group_id );
+			return;
+		}
+		switch_to_blog( $site_id );
+		try {
+			Object_Cache::purge_group_data( $group_id );
+		} finally {
+			restore_current_blog();
+		}
 	}
 
 	/**

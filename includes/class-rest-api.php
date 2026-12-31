@@ -92,12 +92,12 @@ class Rest_API {
 	}
 
 	/**
-	 * Ensure a quiz post exists, is the quiz post type, and is published.
+	 * Load a quiz post that exists, is the quiz post type, and is published.
 	 *
 	 * @param int $quiz_id The quiz id.
-	 * @return true|WP_Error
+	 * @return \WP_Post|WP_Error
 	 */
-	private function validate_quiz_post( int $quiz_id ) {
+	private function get_published_quiz( int $quiz_id ) {
 		$post = get_post( $quiz_id );
 		if ( ! $post || Plugin::$post_type !== $post->post_type || 'publish' !== $post->post_status ) {
 			return new \WP_Error(
@@ -107,7 +107,44 @@ class Rest_API {
 			);
 		}
 
-		return true;
+		return $post;
+	}
+
+	/**
+	 * Read the controller block's Allow submissions setting from the quiz content.
+	 *
+	 * A missing attribute means the block default, which is on. Content without a
+	 * controller block has no submit UI, so it accepts no submissions.
+	 *
+	 * @param \WP_Post $post The published quiz post.
+	 * @return bool
+	 */
+	private function quiz_accepts_submissions( $post ): bool {
+		$content = (string) $post->post_content;
+		if ( '' === trim( $content ) || ! function_exists( 'parse_blocks' ) ) {
+			return false;
+		}
+		$controller = Group_Capability::find_controller_block( parse_blocks( $content ) );
+		if ( null === $controller ) {
+			return false;
+		}
+		$attrs = is_array( $controller['attrs'] ?? null ) ? $controller['attrs'] : array();
+		return array_key_exists( 'allowSubmissions', $attrs ) ? (bool) $attrs['allowSubmissions'] : true;
+	}
+
+	/**
+	 * Error for a quiz whose editor turned Allow submissions off.
+	 *
+	 * @param int    $quiz_id The quiz id.
+	 * @param string $route   Route label for the error message.
+	 * @return WP_Error
+	 */
+	private function submissions_closed_error( int $quiz_id, string $route ): WP_Error {
+		return new \WP_Error(
+			'quiz_submissions_closed',
+			'ERROR: ' . $route . '/403. QUIZ_ID: ' . $quiz_id . '. This quiz is not accepting submissions.',
+			array( 'status' => 403 )
+		);
 	}
 
 	/**
@@ -695,10 +732,10 @@ class Rest_API {
 	 */
 	public function restfully_create_group( WP_REST_Request $request ) {
 		$quiz_id = absint( $request->get_param( 'quizId' ) );
-		$valid   = $this->validate_quiz_post( $quiz_id );
+		$quiz    = $this->get_published_quiz( $quiz_id );
 
-		if ( true !== $valid ) {
-			return $valid;
+		if ( is_wp_error( $quiz ) ) {
+			return $quiz;
 		}
 
 		$data = json_decode( $request->get_body(), true );
@@ -755,7 +792,7 @@ class Rest_API {
 		$owner_submission = isset( $data['ownerSubmission'] ) && is_array( $data['ownerSubmission'] ) ? $data['ownerSubmission'] : null;
 		$owner_score      = isset( $data['ownerScore'] ) ? $data['ownerScore'] : null;
 
-		if ( ! empty( $owner_submission ) && null !== $owner_score && '' !== $owner_score ) {
+		if ( ! empty( $owner_submission ) && null !== $owner_score && '' !== $owner_score && $this->quiz_accepts_submissions( $quiz ) ) {
 			$fallback      = is_string( $owner_score ) ? $owner_score : (string) $result['group_id'];
 			$group_cluster = Group_Capability::resolve_cluster_key( $owner_score, $capability, $fallback );
 			if ( is_string( $group_cluster ) && '' !== $group_cluster ) {
@@ -784,10 +821,14 @@ class Rest_API {
 			);
 		}
 
-		$valid = $this->validate_quiz_post( $quiz_id );
+		$quiz = $this->get_published_quiz( $quiz_id );
 
-		if ( true !== $valid ) {
-			return $valid;
+		if ( is_wp_error( $quiz ) ) {
+			return $quiz;
+		}
+
+		if ( ! $this->quiz_accepts_submissions( $quiz ) ) {
+			return $this->submissions_closed_error( $quiz_id, 'quiz_submit' );
 		}
 
 		$user_data = json_decode( $request->get_body(), true );

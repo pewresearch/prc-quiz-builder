@@ -183,6 +183,26 @@ class Group_Results {
 	}
 
 	/**
+	 * Group lookup temporarily unavailable markup.
+	 *
+	 * Shown when the Firebase read failed and no stale copy of the group is
+	 * cached, as opposed to a group that does not exist. Sends no-cache headers,
+	 * so the edge does not keep the message.
+	 *
+	 * @return string
+	 */
+	public function group_unavailable() {
+		ob_start();
+		?>
+		<div class="prc-quiz__no-group-found">
+			<h2>We are having trouble loading these group results.</h2>
+			<p>Please refresh the page in a moment.</p>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
 	 * Render the block callback.
 	 *
 	 * @param array    $attributes The block attributes.
@@ -205,12 +225,17 @@ class Group_Results {
 		}
 
 		// Set up group data (shared cache with bindings context).
-		$group = false;
+		$group       = false;
+		$unavailable = false;
 		if ( false !== $group_id ) {
-			$group = self::get_cached_group_data( $group_id, $quiz_id );
-			if ( is_wp_error( $group ) || ! is_array( $group ) ) {
+			$group       = self::get_cached_group_data( $group_id, $quiz_id );
+			$unavailable = is_wp_error( $group );
+			if ( $unavailable || ! is_array( $group ) ) {
 				$group = false;
 			}
+		}
+		if ( $unavailable && ! headers_sent() ) {
+			nocache_headers();
 		}
 
 		$block_wrapper_attrs = get_block_wrapper_attributes(
@@ -226,7 +251,9 @@ class Group_Results {
 			)
 		);
 
-		if ( false === $group ) {
+		if ( $unavailable ) {
+			$content = $this->group_unavailable();
+		} elseif ( false === $group ) {
 			$content = $this->no_group_found();
 		} else {
 			$message = "<div class='prc-quiz__group-results-info'><p><strong>Group results update every %s minutes.</strong> If you don't see recent results, please wait and refresh the page.</p></div>";

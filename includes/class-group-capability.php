@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace PRC\Platform\Quiz;
 
+use function PRC\Primitives\BlockUtils\resolve_reference_blocks;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -165,10 +167,25 @@ class Group_Capability {
 	/**
 	 * Find the first quiz controller block in a parsed tree.
 	 *
+	 * Follows synced patterns (`core/block`), block patterns (`core/pattern`),
+	 * and template parts (`core/template-part`) in document order.
+	 *
 	 * @param array $blocks Parsed blocks.
 	 * @return array|null
 	 */
 	public static function find_controller_block( array $blocks ): ?array {
+		$seen = array();
+		return self::find_controller_in_blocks( $blocks, $seen );
+	}
+
+	/**
+	 * Walk parsed blocks in document order with cycle protection for referenced blocks.
+	 *
+	 * @param array               $blocks Parsed blocks.
+	 * @param array<string, true> $seen   Visited reference keys.
+	 * @return array|null
+	 */
+	private static function find_controller_in_blocks( array $blocks, array &$seen ): ?array {
 		foreach ( $blocks as $block ) {
 			if ( ! is_array( $block ) ) {
 				continue;
@@ -176,9 +193,16 @@ class Group_Capability {
 			if ( 'prc-quiz/controller' === ( $block['blockName'] ?? '' ) ) {
 				return $block;
 			}
+			$referenced = resolve_reference_blocks( $block, $seen );
+			if ( array() !== $referenced ) {
+				$found = self::find_controller_in_blocks( $referenced, $seen );
+				if ( null !== $found ) {
+					return $found;
+				}
+			}
 			$inner = $block['innerBlocks'] ?? array();
 			if ( is_array( $inner ) && array() !== $inner ) {
-				$found = self::find_controller_block( $inner );
+				$found = self::find_controller_in_blocks( $inner, $seen );
 				if ( null !== $found ) {
 					return $found;
 				}

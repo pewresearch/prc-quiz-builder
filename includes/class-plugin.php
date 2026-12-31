@@ -117,6 +117,8 @@ class Plugin {
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-quiz-database.php';
 		// Shared object-cache group/TTL constants (used by archetypes, groups, REST, analytics).
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-object-cache.php';
+		// Edge cache headers for anonymous quiz and results pages.
+		require_once plugin_dir_path( __DIR__ ) . '/includes/class-edge-cache.php';
 		// Community-group capability (typology or non-empty score buckets).
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-group-capability.php';
 		// 1. Initialize Archetypes system.
@@ -204,6 +206,7 @@ class Plugin {
 		new Block_Supports( $this->get_loader() );
 		new Quiz_List( $this->get_loader() );
 		new Group_Account_Lookups( $this->get_loader() );
+		new Edge_Cache( $this->get_loader() );
 
 		add_action(
 			'prc_email_builder_register_audience_builders',

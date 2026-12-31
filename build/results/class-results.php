@@ -252,7 +252,8 @@ class Results {
 	 * Markup that replaces the results block when its archetype can not be shown.
 	 *
 	 * An RTDB failure or timeout is not a miss: it shows a retry message and keeps
-	 * this degraded page out of the page cache.
+	 * this degraded page out of the page cache. A confirmed miss of a well-formed
+	 * hash gets a short edge TTL, since the results may still be saving.
 	 *
 	 * @param object|false|WP_Error $archetype The archetype lookup result.
 	 * @param int                   $quiz_id   The quiz ID.
@@ -266,6 +267,9 @@ class Results {
 			return $this->archetype_unavailable( $quiz_id );
 		}
 		if ( false === $archetype ) {
+			if ( Archetypes::is_valid_hash( get_query_var( 'quizArchetype', '' ) ) ) {
+				Edge_Cache::send_missing_results_headers();
+			}
 			return $this->no_archetype_found( $quiz_id );
 		}
 		return null;
