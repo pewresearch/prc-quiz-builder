@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace PRC\Platform\Quiz;
 
-use PRC\Platform\CLI_Audience_Verification;
+use PRC\Platform\Shared_Plugin\CLI_Audience_Verification;
 use WP_CLI;
 use WP_CLI_Command;
 use WP_CLI\Utils;
@@ -21,7 +21,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	return;
 }
 
-require_once dirname( __DIR__, 2 ) . '/prc-firebase/includes/trait-cli-audience-verification.php';
+require_once dirname( __DIR__, 2 ) . '/prc-shared/includes/trait-cli-audience-verification.php';
 
 /**
  * Builds a newsletter recipient audience from Firebase quiz group owners.

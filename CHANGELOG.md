@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.10.3
+
+### Patch Changes
+
+- be5eb0b: Quizzes with Allow submissions turned off now refuse submissions sent straight to the submit endpoint, so their results, submission counts, and group tallies stop changing. Creating a group on such a quiz no longer adds the owner's answers to the group tally.
+- 4143261: Quiz and results pages stay at the edge for two hours instead of 30 minutes for visitors who are not logged in, so a shared results link sends far fewer slow requests to the server. A results link whose results are not saved yet is kept for one minute only. Community group results now read Firebase once per group at a time and fall back to a recent copy, and a failed group read shows a retry message instead of "group not found".
+- fc4f4ee: PRC Shared now provides the helpers that parse block content without disabled block bits and that expand synced patterns, block patterns and template parts. Quiz Builder, Apple News, Email Builder and Block Library use them.
+- Updated dependencies [7d551f2]
+- Updated dependencies [5d61908]
+    - @prc/block-bits@1.0.6
+
 ## 4.10.2
 
 ### Patch Changes

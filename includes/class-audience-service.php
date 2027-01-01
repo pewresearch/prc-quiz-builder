@@ -12,10 +12,10 @@ declare(strict_types=1);
 
 namespace PRC\Platform\Quiz;
 
-use PRC\Platform\CLI_Audience_Verification;
+use PRC\Platform\Shared_Plugin\CLI_Audience_Verification;
 use WP_Error;
 
-require_once dirname( __DIR__, 2 ) . '/prc-firebase/includes/trait-cli-audience-verification.php';
+require_once dirname( __DIR__, 2 ) . '/prc-shared/includes/trait-cli-audience-verification.php';
 
 /**
  * Builds and manages system audiences for quiz group creators.

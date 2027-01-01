@@ -121,6 +121,8 @@ class Plugin {
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-edge-cache.php';
 		// Community-group capability (typology or non-empty score buckets).
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-group-capability.php';
+		// Server-side rules for a stored result: submit and Quiz Cast finalize.
+		require_once plugin_dir_path( __DIR__ ) . '/includes/class-scoring.php';
 		// 1. Initialize Archetypes system.
 		require_once plugin_dir_path( __DIR__ ) . '/includes/class-archetypes.php';
 		// 2. Initialize Groups system.

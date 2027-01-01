@@ -336,13 +336,20 @@ class Groups {
 	 * group and fails the request. Once the row exists, it is the owner record,
 	 * so a failed membership write is logged and the group stays.
 	 *
+	 * With `$resume` the group ID stands for one create, and a repeat completes
+	 * that create: a group node that is there keeps its data, and the record and
+	 * the membership are written again. A failure then removes nothing, because
+	 * the node may hold submissions from another try. The caller must try again.
+	 *
 	 * @param array $clusters The clusters data.
 	 * @param array $answers All answer uuids for the quiz.
+	 * @param bool  $resume  Whether a group with this ID is an earlier try of this create.
 	 * @return string|WP_Error
 	 */
 	public function create_group(
 		$clusters = array(),
 		$answers = array(),
+		$resume = false,
 	) {
 		if ( ! $this->is_available() ) {
 			return $this->firebase_unavailable_error();
@@ -368,39 +375,51 @@ class Groups {
 
 		// Check if group exists...
 		$duplicate_name_exists = false;
-		$existing_group        = $this->get_group( false, false );
+		$existing_group        = $this->get_group( true, false );
 		if ( is_wp_error( $existing_group ) ) {
 			return $existing_group;
 		}
-		if ( false !== $existing_group ) {
+		$resumed = $resume && false !== $existing_group;
+		if ( false !== $existing_group && ! $resume ) {
 			$duplicate_name_exists = true;
 			// We'll generate a new group id if the group already exists, in the event someone makes an identical group name.
 			$this->group_id = $this->generate_group_id( $created_timestamp );
 		}
 
 		$group_name = $duplicate_name_exists ? $this->group_name . ' (' . $created_pretty . ')' : $this->group_name;
+		if ( $resumed ) {
+			$group_name        = $existing_group['name'] ?? $group_name;
+			$created_timestamp = $existing_group['created'] ?? $created_timestamp;
+		}
 
+		$group = array(
+			'name'            => $group_name,
+			'quiz_id'         => (int) $this->quiz_id,
+			'created'         => $created_timestamp,
+			'last_updated'    => $created_timestamp,
+			self::OWNER_KEY   => $this->owner_id,
+			'clusters'        => $clusters, // This is an array of all the clusters with values set to 0 initially. We will increment these values as the group is updated.
+			'typology_groups' => $clusters, // This is the legacy field for the typology groups or "clusters" for the quiz.
+			'answers'         => $answers, // This is an array of all the answer uuid's given with values set to 0 initially. We will increment these values as the group is updated.
+			'total'           => 0, // This is the total number of responses posted to the group.
+		);
 		try {
-			$this->target->db->getReference( $this->group_path() )->set(
-				array(
-					'name'            => $group_name,
-					'quiz_id'         => (int) $this->quiz_id,
-					'created'         => $created_timestamp,
-					'last_updated'    => $created_timestamp,
-					self::OWNER_KEY   => $this->owner_id,
-					'clusters'        => $clusters, // This is an array of all the clusters with values set to 0 initially. We will increment these values as the group is updated.
-					'typology_groups' => $clusters, // This is the legacy field for the typology groups or "clusters" for the quiz.
-					'answers'         => $answers, // This is an array of all the answer uuid's given with values set to 0 initially. We will increment these values as the group is updated.
-					'total'           => 0, // This is the total number of responses posted to the group.
-				)
-			);
+			$reference = $this->target->db->getReference( $this->group_path() );
+			if ( ! $resume ) {
+				$reference->set( $group );
+			} elseif ( ! $resumed ) {
+				// An update keeps submission nodes that a parallel try wrote after the read above.
+				$reference->update( $group );
+			}
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
 			return $this->group_creation_failed_error();
 		}
 
 		$recorded = $this->record_owner( $group_name );
 		if ( is_wp_error( $recorded ) ) {
-			$this->remove_partial_group( $accounts );
+			if ( ! $resume ) {
+				$this->remove_partial_group( $accounts );
+			}
 			return $this->group_creation_failed_error();
 		}
 
@@ -415,12 +434,14 @@ class Groups {
 				)
 			);
 		} catch ( \Kreait\Firebase\Exception\DatabaseException $e ) {
-			if ( true === $recorded ) {
+			if ( true === $recorded && ! $resume ) {
 				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- No admin is present when a visitor's create fails.
 				error_log( sprintf( '[prc-quiz-builder] Could not write %s after its ownership row; the group stays: %s', $this->membership_path(), $e->getMessage() ) );
 				return $this->group_id;
 			}
-			$this->remove_partial_group( $accounts );
+			if ( ! $resume ) {
+				$this->remove_partial_group( $accounts );
+			}
 			return $this->group_creation_failed_error();
 		}
 
@@ -500,7 +521,7 @@ class Groups {
 	 * @param string $label Human-readable label for error messages.
 	 * @return true|WP_Error
 	 */
-	private static function validate_path_segment( $value, $label = 'value' ) {
+	public static function validate_path_segment( $value, $label = 'value' ) {
 		if ( ! is_string( $value ) && ! is_numeric( $value ) ) {
 			return new WP_Error(
 				'invalid_path_segment',

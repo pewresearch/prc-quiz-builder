@@ -111,28 +111,6 @@ class Rest_API {
 	}
 
 	/**
-	 * Read the controller block's Allow submissions setting from the quiz content.
-	 *
-	 * A missing attribute means the block default, which is on. Content without a
-	 * controller block has no submit UI, so it accepts no submissions.
-	 *
-	 * @param \WP_Post $post The published quiz post.
-	 * @return bool
-	 */
-	private function quiz_accepts_submissions( $post ): bool {
-		$content = (string) $post->post_content;
-		if ( '' === trim( $content ) || ! function_exists( 'parse_blocks' ) ) {
-			return false;
-		}
-		$controller = Group_Capability::find_controller_block( parse_blocks( $content ) );
-		if ( null === $controller ) {
-			return false;
-		}
-		$attrs = is_array( $controller['attrs'] ?? null ) ? $controller['attrs'] : array();
-		return array_key_exists( 'allowSubmissions', $attrs ) ? (bool) $attrs['allowSubmissions'] : true;
-	}
-
-	/**
 	 * Error for a quiz whose editor turned Allow submissions off.
 	 *
 	 * @param int    $quiz_id The quiz id.
@@ -792,7 +770,7 @@ class Rest_API {
 		$owner_submission = isset( $data['ownerSubmission'] ) && is_array( $data['ownerSubmission'] ) ? $data['ownerSubmission'] : null;
 		$owner_score      = isset( $data['ownerScore'] ) ? $data['ownerScore'] : null;
 
-		if ( ! empty( $owner_submission ) && null !== $owner_score && '' !== $owner_score && $this->quiz_accepts_submissions( $quiz ) ) {
+		if ( ! empty( $owner_submission ) && null !== $owner_score && '' !== $owner_score && Scoring::accepts_submissions( $quiz ) ) {
 			$fallback      = is_string( $owner_score ) ? $owner_score : (string) $result['group_id'];
 			$group_cluster = Group_Capability::resolve_cluster_key( $owner_score, $capability, $fallback );
 			if ( is_string( $group_cluster ) && '' !== $group_cluster ) {
@@ -827,7 +805,7 @@ class Rest_API {
 			return $quiz;
 		}
 
-		if ( ! $this->quiz_accepts_submissions( $quiz ) ) {
+		if ( ! Scoring::accepts_submissions( $quiz ) ) {
 			return $this->submissions_closed_error( $quiz_id, 'quiz_submit' );
 		}
 
@@ -843,7 +821,6 @@ class Rest_API {
 
 		$archetype_hash = $user_data['hash'] ?? null;
 		$submission     = $user_data['userSubmission'] ?? null;
-		$score          = $user_data['score'] ?? null;
 		$submission_id  = isset( $user_data['submissionId'] )
 			? sanitize_text_field( (string) $user_data['submissionId'] )
 			: null;
@@ -855,6 +832,16 @@ class Rest_API {
 				array( 'status' => 400 )
 			);
 		}
+
+		// The request is public, so the stored result is built from the quiz itself:
+		// only answers on this quiz, the hash of those answers, and their points.
+		$scored = Scoring::score_submission( Scoring::get_quiz_data( $quiz_id ), $submission, $user_data['score'] ?? null );
+		if ( is_wp_error( $scored ) ) {
+			return $scored;
+		}
+		$submission     = $scored['submission'];
+		$archetype_hash = $scored['hash'];
+		$score          = $scored['score'];
 
 		if ( null !== $submission_id && ! $this->is_valid_submission_id( $submission_id ) ) {
 			return new \WP_Error(
