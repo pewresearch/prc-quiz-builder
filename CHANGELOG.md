@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.10.4
+
+### Patch Changes
+
+- c574cbc: PRC Firebase no longer ships to its public mirror. The audience verification helpers moved to PRC Shared, so Datasets, Email Builder, and Quiz Builder load them from there.
+- b573d50: Quiz Cast host and player screens now render on the live site. Ending a session now saves the group results before it removes the session, and keeps the session if a result cannot be saved.
+  Saved results now follow the same rules as a solo submission: the score comes from the quiz's points, a quiz with Allow submissions off saves nothing, and answers inside synced patterns count.
+- 8f4d2e8: Quiz submissions now store a score the server computes from the quiz's own answers, and reject answers that are not on the quiz.
+
 ## 4.10.3
 
 ### Patch Changes

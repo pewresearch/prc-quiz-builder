@@ -1,17 +1,7 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
-import {
-	BaseControl,
-	Button,
-	Tooltip,
-	__experimentalVStack as VStack,
-} from '@wordpress/components';
+import { useState } from '@wordpress/element';
+import { Button, Tooltip } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import {
-	AnalyticsPeriodControls,
-	CalendarHeatmap,
-	MONTH_LABELS,
-	monthKeyFromIndex,
-} from '@prc/components';
+import { PeriodHeatmap } from '@prc/components';
 
 import GroupAnalyticsModal from './group-analytics-modal';
 import { useGroupAnalytics, useQuizAnalytics } from './use-analytics';
@@ -64,74 +54,17 @@ function SummaryStats({ first24Hours, firstWeek, total }) {
 export function QuizAnalyticsContent({ postId, idPrefix = 'quiz-analytics' }) {
 	const { data: quizAnalytics } = useQuizAnalytics(postId);
 
-	const currentYear = new Date().getFullYear();
-
-	const years = useMemo(() => {
-		if (!quizAnalytics) return [];
-		const yearKeys = Object.keys(quizAnalytics).filter(
-			(key) => /^\d{4}$/.test(key) // Filter for 4-digit year keys
-		);
-		return yearKeys.sort((a, b) => b - a); // Sort descending
-	}, [quizAnalytics]);
-
-	const [selectedYear, setSelectedYear] = useState(currentYear);
-	const [selectedMonth, setSelectedMonth] = useState('');
-
-	// Update selectedYear when data loads
-	useEffect(() => {
-		if (years.length > 0 && !years.includes(selectedYear.toString())) {
-			setSelectedYear(parseInt(years[0]));
-		}
-	}, [years, selectedYear]);
-
-	const data = useMemo(() => {
-		if (!quizAnalytics || !selectedYear) return [];
-		const dataForYear = quizAnalytics[selectedYear] || {};
-
-		// Ensure that dataForYear has properties 01 through 12
-		const monthlyData = {};
-		for (let i = 1; i <= 12; i++) {
-			const monthKey = i.toString().padStart(2, '0');
-			monthlyData[monthKey] = dataForYear[monthKey] || 0;
-		}
-
-		// Return sorted monthly data
-		const sortedData = Object.keys(monthlyData).sort((a, b) => a - b);
-		return sortedData.map((key) => monthlyData[key]);
-	}, [quizAnalytics, selectedYear]);
-
-	const dayData = useMemo(() => {
-		if (!quizAnalytics || !selectedYear || !selectedMonth) return [];
-		const yearData = quizAnalytics[selectedYear] || {};
-		const days = yearData._days?.[selectedMonth] || {};
-		const daysInMonth = new Date(
-			Number(selectedYear),
-			Number(selectedMonth),
-			0
-		).getDate();
-		const values = [];
-		for (let d = 1; d <= daysInMonth; d++) {
-			const dayKey = String(d).padStart(2, '0');
-			values.push(Number(days[dayKey] || days[String(d)] || 0));
-		}
-		return values;
-	}, [quizAnalytics, selectedYear, selectedMonth]);
-
-	const dayLabels = useMemo(() => {
-		return dayData.map((_, i) => String(i + 1).padStart(2, '0'));
-	}, [dayData]);
-
-	const total = useMemo(() => {
-		return data.reduce((acc, curr) => acc + curr, 0);
-	}, [data]);
-
-	const dayTotal = useMemo(() => {
-		return dayData.reduce((acc, curr) => acc + curr, 0);
-	}, [dayData]);
-
 	if (!quizAnalytics) {
 		return <p>{__('Loading analytics data…', 'prc-quiz-builder')}</p>;
 	}
+
+	// The report keys each year by name: month counts, plus day counts in `_days`.
+	const years = Object.keys(quizAnalytics)
+		.filter((key) => /^\d{4}$/.test(key))
+		.sort((a, b) => b - a);
+	const daily = Object.fromEntries(
+		years.map((year) => [year, quizAnalytics[year]?._days])
+	);
 
 	return (
 		<>
@@ -142,77 +75,44 @@ export function QuizAnalyticsContent({ postId, idPrefix = 'quiz-analytics' }) {
 			/>
 
 			{years.length > 0 && (
-				<VStack spacing={4}>
-					<AnalyticsPeriodControls
-						years={years}
-						selectedYear={selectedYear}
-						onYearChange={setSelectedYear}
-						selectedMonth={selectedMonth}
-						onMonthChange={setSelectedMonth}
-						yearLabel={__('Select Year', 'prc-quiz-builder')}
-						monthLabel={__('Select Month', 'prc-quiz-builder')}
-						allMonthsLabel={__('All months', 'prc-quiz-builder')}
-					/>
-					{!selectedMonth && (
-						<BaseControl
-							id={`${idPrefix}-monthly`}
-							help={sprintf(
-								/* translators: %s: monthly submission total */
+				<PeriodHeatmap
+					id={idPrefix}
+					years={years}
+					log={quizAnalytics}
+					daily={daily}
+					formatValue={formatCompactNumber}
+					text={{
+						yearTotal: (total) =>
+							sprintf(
+								/* translators: %s: yearly submission total */
 								__('Monthly Total: %s', 'prc-quiz-builder'),
-								formatCompactNumber(total)
-							)}
-						>
-							<CalendarHeatmap
-								values={data}
-								onCellClick={(index) => {
-									setSelectedMonth(monthKeyFromIndex(index));
-								}}
-								getCellAriaLabel={(_, index) =>
-									sprintf(
-										/* translators: %s: month abbreviation */
-										__(
-											'View daily submissions for %s',
-											'prc-quiz-builder'
-										),
-										MONTH_LABELS[index]
-									)
-								}
-								getTooltipText={(v) => v.toLocaleString()}
-								renderValue={(v) => formatCompactNumber(v)}
-							/>
-						</BaseControl>
-					)}
-					{selectedMonth && (
-						<BaseControl
-							id={`${idPrefix}-daily`}
-							help={sprintf(
+								total
+							),
+						dayTotal: (month, total) =>
+							sprintf(
 								/* translators: 1: month label 2: day total */
 								__(
 									'Daily total for %1$s: %2$s',
 									'prc-quiz-builder'
 								),
-								MONTH_LABELS[Number(selectedMonth) - 1],
-								formatCompactNumber(dayTotal)
-							)}
-						>
-							{dayTotal === 0 ? (
-								<p>
-									{__(
-										'No daily submission data for this month yet.',
-										'prc-quiz-builder'
-									)}
-								</p>
-							) : (
-								<CalendarHeatmap
-									values={dayData}
-									labels={dayLabels}
-									getTooltipText={(v) => v.toLocaleString()}
-									renderValue={(v) => formatCompactNumber(v)}
-								/>
-							)}
-						</BaseControl>
-					)}
-				</VStack>
+								month,
+								total
+							),
+						openMonth: (month) =>
+							sprintf(
+								/* translators: %s: month abbreviation */
+								__(
+									'View daily submissions for %s',
+									'prc-quiz-builder'
+								),
+								month
+							),
+						noDays: __(
+							'No daily submission data for this month yet.',
+							'prc-quiz-builder'
+						),
+					}}
+				/>
 			)}
 		</>
 	);
